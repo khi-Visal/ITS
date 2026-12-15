@@ -1,0 +1,92 @@
+name: Build & Release ITS PRO
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (e.g. v3.0.0) to publish a GitHub Release'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Restore & Build ITS (Release)
+        run: dotnet build src/ITS/ITS.csproj -c Release
+
+      - name: Run Verification Suite
+        run: dotnet run --project tests/ITS.Verify/ITS.Verify.csproj -- --ci
+
+      - name: Publish Standalone Portable ITS.exe (win-x64)
+        run: |
+          dotnet publish src/ITS/ITS.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -o release_out
+
+      - name: Generate SHA-256 Checksum & Package User Guide
+        shell: pwsh
+        run: |
+          $exe = "release_out/ITS.exe"
+          if (-not (Test-Path $exe)) { throw "ITS.exe not found after publish!" }
+          $hash = (Get-FileHash -Path $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  ITS.exe" | Out-File -FilePath "release_out/ITS.exe.sha256" -Encoding ascii -NoNewline
+          Write-Output "SHA256=$hash"
+          "SHA256_HASH=$hash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          if (Test-Path "docs/ITS_User_Guide.pdf") {
+            Copy-Item "docs/ITS_User_Guide.pdf" "release_out/ITS_User_Guide.pdf" -Force
+          }
+
+          Get-ChildItem "release_out" | Select-Object Name, Length
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ITS-Portable-win-x64
+          path: |
+            release_out/ITS.exe
+            release_out/ITS.exe.sha256
+            release_out/ITS_User_Guide.pdf
+
+      - name: Publish GitHub Release (on tag push v* or manual release_tag)
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+          name: ITS PRO ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            release_out/ITS.exe
+            release_out/ITS.exe.sha256
+            release_out/ITS_User_Guide.pdf
+          body: |
+            ## ITS PRO — Smart IT Support, Network & CCTV Engineering Suite
+
+            ### 1-Line Launch via Windows CMD (No Browser Download Warning):
+            ```cmd
+            curl -fL "https://github.com/${{ github.repository }}/releases/latest/download/ITS.exe" -o "%TEMP%\ITS.exe" && start "" "%TEMP%\ITS.exe"
+            ```
+
+            ### SHA-256 Verification
+            - `ITS.exe`: `${{ env.SHA256_HASH }}`
+            - Verify locally: `certutil -hashfile "%TEMP%\ITS.exe" SHA256`
