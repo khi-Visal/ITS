@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ITS PRO v4.0 — Cyber Defense &amp; Smart IT Engineering Suite</title>
+  <style>
+    :root {
+      --bg: #080d1a;
+      --card: #121c33;
+      --elev: #192646;
+      --border: #26375e;
+      --cyan: #22d3ee;
+      --indigo: #6366f1;
+      --emerald: #10b981;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Noto Sans Khmer', system-ui, sans-serif;
+      background: radial-gradient(circle at top right, #1e1b4b 0%, var(--bg) 48%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 38px 20px 64px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(19,28,51,0.95), rgba(30,27,75,0.92));
+      border: 1px solid #3b82f6;
+      border-radius: 18px;
+      padding: 30px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #7c3aed, #0891b2);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    h1 { margin: 12px 0 6px; font-size: 30px; }
+    .sub { color: #7dd3fc; margin: 0 0 20px; font-size: 15.5px; }
+    .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 18px; border-radius: 10px; text-decoration: none;
+      font-weight: 600; font-size: 14px; cursor: pointer; border: 1px solid transparent;
+    }
+    .btn-primary { background: linear-gradient(135deg, #06b6d4, #4f46e5); color: #fff; }
+    .btn-sec { background: var(--elev); border-color: var(--border); color: var(--text); }
+    .cmd-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 20px; margin-top: 20px;
+    }
+    .cmd-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: #060a14; border: 1px solid #223256; border-radius: 10px;
+      padding: 11px 14px; margin-top: 8px; font-family: Consolas, monospace;
+      font-size: 13.5px; color: #a5f3fc; overflow-x: auto;
+    }
+    .copy-btn {
+      background: #143630; border: 1px solid var(--emerald); color: #6ee7b7;
+      border-radius: 7px; padding: 6px 12px; cursor: pointer; font-weight: 600; flex-shrink: 0;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px; margin-top: 22px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; color: #fff; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    footer { margin-top: 36px; text-align: center; font-size: 12.5px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <span class="badge">ITS PRO v4.0 CYBER EDITION • ZERO-DATA-LOSS GUARD</span>
+      <h1>ITS PRO — ជំនួយការ IT Support &amp; ប្រព័ន្ធការពារ Anti-Hack សម័យ AI</h1>
+      <p class="sub">Portable Single-File Windows Suite (ខ្មែរ / English) • មិនបាច់ Install • ការពារឯកសារសំខាន់ 100%</p>
+
+      <div class="btn-row">
+        <a class="btn btn-primary" href="https://github.com/khi-Visal/ITS/releases/latest/download/ITS.exe">⬇️ ទាញយក ITS.exe (Latest)</a>
+        <a class="btn btn-sec" href="https://github.com/khi-Visal/ITS/releases/latest/download/ITS_User_Guide.pdf">📘 សៀវភៅណែនាំ PDF</a>
+        <a class="btn btn-sec" href="https://github.com/khi-Visal/ITS/releases/latest/download/ITS.exe.sha256">🔒 SHA-256 Checksum</a>
+        <a class="btn btn-sec" href="https://github.com/khi-Visal/ITS/releases/latest">📦 GitHub Releases</a>
+      </div>
+    </div>
+
+    <div class="cmd-card">
+      <strong>⚡ Command ខ្លីបំផុត (ផ្ទៀងផ្ទាត់ SHA-256 ស្វ័យប្រវត្តិ + លុប File Temp វិញពេលបិទ App)៖</strong>
+      <div class="cmd-box">
+        <span id="cmdShort">powershell irm https://khi-visal.github.io/ITS/go | iex</span>
+        <button class="copy-btn" onclick="copyText('cmdShort', this)">ចម្លង (Copy)</button>
+      </div>
+
+      <div style="margin-top:14px;"><strong>💻 ឬប្រើតាម CMD សុទ្ធ (បើកប្រើរួច លុបចេញពី %TEMP% ស្វ័យប្រវត្តិពេលបិទកម្មវិធី)៖</strong></div>
+      <div class="cmd-box">
+        <span id="cmdPure">curl -fLo "%TEMP%\i.exe" https://github.com/khi-Visal/ITS/releases/latest/download/ITS.exe &amp;&amp; (start /wait "" "%TEMP%\i.exe" &amp; del /f /q "%TEMP%\i.exe" 2&gt;nul)</span>
+        <button class="copy-btn" onclick="copyText('cmdPure', this)">ចម្លង (Copy)</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>🛡️ AI-Era Cyber &amp; Anti-Hack Shield</h3>
+        <p>រ៉ាដាចាប់ការភ្ជាប់លួចទិន្នន័យចេញក្រៅ (C2/Infostealer), ពិនិត្យ Browser Extensions អាន Cookies, ពិនិត្យហត្ថលេខាឌីជីថល + SHA-256 + វេបសាយប្រភព File សង្ស័យ និងការពារមេរោគបន្លំ <code>.pdf.exe</code>។</p>
+      </div>
+      <div class="card">
+        <h3>⚡ 43 Workplace Repairs + Search (Ctrl+K)</h3>
+        <p>ស្វែងរករហ័សក្នុង ១ វិនាទី៖ ជួសជុល Printer Share <code>0x0000011b</code>, OneDrive គាំង, Copy/Paste &amp; RDP, ដោះសោ USB Write-Protect, Teams/Outlook Cache, Temp+Prefetch, SFC/DISM។</p>
+      </div>
+      <div class="card">
+        <h3>🖥️ Desktop Support, Wi-Fi Keys &amp; Slow PC</h3>
+        <p>មើលលេខសម្ងាត់ Wi-Fi ដែលធ្លាប់ភ្ជាប់, រកកម្មវិធីស៊ី RAM/CPU ខ្ពស់ធ្វើឱ្យម៉ាស៊ីនគាំង, ពិនិត្យ Domain/Entra ID, Serial Number, License, BitLocker និងវិភាគ BSOD។</p>
+      </div>
+      <div class="card">
+        <h3>🌐📹 Network Admin, Basic &amp; CCTV</h3>
+        <p>វាស់ល្បឿន Internet ពិត, ស្កេន LAN /24, Traceroute, DNS Lookup, គណនា Subnet CIDR, ស្កេន IP Camera/NVR (Hikvision/Dahua/ONVIF), តេស្ត RTSP និងគណនា HDD/PoE។</p>
+      </div>
+    </div>
+
+    <footer>ITS PRO v4.0 • Built with Zero-Data-Loss SafetyGuard • GitHub: khi-Visal/ITS</footer>
+  </div>
+
+  <script>
+    function copyText(id, btn) {
+      const txt = document.getElementById(id).innerText;
+      navigator.clipboard.writeText(txt);
+      const old = btn.innerText;
+      btn.innerText = '✓ បានចម្លង!';
+      setTimeout(() => btn.innerText = old, 1800);
+    }
+  </script>
+</body>
+</html>

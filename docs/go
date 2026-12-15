@@ -1,0 +1,26 @@
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$baseUrl = 'https://github.com/khi-Visal/ITS/releases/latest/download'
+$exePath = Join-Path $env:TEMP 'ITS_Portable.exe'
+
+Write-Host '[ITS PRO v4.0] Downloading official release & SHA-256 checksum...' -ForegroundColor Cyan
+$shaRaw = (Invoke-RestMethod -Uri "$baseUrl/ITS.exe.sha256" -UseBasicParsing).Trim()
+$expectedHash = ($shaRaw -split '\s+')[0].ToLowerInvariant()
+
+Invoke-WebRequest -Uri "$baseUrl/ITS.exe" -OutFile $exePath -UseBasicParsing
+$actualHash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+if ($actualHash -ne $expectedHash) {
+    Remove-Item -Path $exePath -Force -ErrorAction SilentlyContinue
+    throw "[SECURITY ALERT] SHA-256 mismatch! Expected $expectedHash, got $actualHash. Execution blocked."
+}
+
+Write-Host "[VERIFIED] SHA-256 matched ($actualHash). Launching ITS PRO (auto-clean on exit)..." -ForegroundColor Green
+try {
+    Start-Process -FilePath $exePath -Wait
+} finally {
+    Remove-Item -Path $exePath -Force -ErrorAction SilentlyContinue
+    Write-Host '[CLEANUP] Temporary ITS_Portable.exe removed cleanly.' -ForegroundColor DarkGray
+}

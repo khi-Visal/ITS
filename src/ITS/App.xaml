@@ -3,16 +3,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <!-- Color Palette: Slate Dark + Cyan/Indigo Accent -->
-        <Color x:Key="BgRootColor">#0B1020</Color>
-        <Color x:Key="BgSidebarColor">#0F162B</Color>
-        <Color x:Key="BgCardColor">#151E36</Color>
-        <Color x:Key="BgCardHoverColor">#1B2744</Color>
-        <Color x:Key="BgElevatedColor">#1E2B4A</Color>
-        <Color x:Key="BorderSubtleColor">#263458</Color>
+        <!-- Color Palette: Deep Obsidian Dark + Cyan/Indigo/Violet Cyber Accent -->
+        <Color x:Key="BgRootColor">#080D1A</Color>
+        <Color x:Key="BgSidebarColor">#0D1426</Color>
+        <Color x:Key="BgCardColor">#131C33</Color>
+        <Color x:Key="BgCardHoverColor">#192542</Color>
+        <Color x:Key="BgElevatedColor">#1B2847</Color>
+        <Color x:Key="BorderSubtleColor">#26375E</Color>
         <Color x:Key="AccentCyanColor">#22D3EE</Color>
         <Color x:Key="AccentBlueColor">#3B82F6</Color>
         <Color x:Key="AccentIndigoColor">#6366F1</Color>
+        <Color x:Key="AccentVioletColor">#8B5CF6</Color>
         <Color x:Key="TextPrimaryColor">#F1F5F9</Color>
         <Color x:Key="TextSecondaryColor">#94A3B8</Color>
         <Color x:Key="TextMutedColor">#64748B</Color>
@@ -37,9 +38,15 @@
         <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}"/>
 
         <LinearGradientBrush x:Key="BrandGradientBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#22D3EE" Offset="0"/>
+            <GradientStop Color="#06B6D4" Offset="0"/>
             <GradientStop Color="#3B82F6" Offset="0.5"/>
             <GradientStop Color="#6366F1" Offset="1"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="CyberGradientBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#7C3AED" Offset="0"/>
+            <GradientStop Color="#4F46E5" Offset="0.55"/>
+            <GradientStop Color="#0891B2" Offset="1"/>
         </LinearGradientBrush>
 
         <!-- Crisp Latin (Segoe UI Variable) + Embedded Google Noto Sans Khmer -->
@@ -150,6 +157,12 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- Cyber Shield Purple/Indigo Action Button -->
+        <Style x:Key="CyberButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource CyberGradientBrush}"/>
+            <Setter Property="Padding" Value="15,9"/>
         </Style>
 
         <!-- Sidebar Navigation RadioButton -->

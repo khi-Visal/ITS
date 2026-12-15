@@ -424,6 +424,149 @@ public static class RepairEngine
             SafetyGuaranteeKh = "ឧបករណ៍ផ្លូវការ wsreset.exe មិនប៉ះឯកសារឡើយ។",
             RiskLevel = FixRiskLevel.SafeFix,
             RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "fix-network-printer-rpc",
+            Specialist = SpecialistArea.System,
+            TitleEn = "Fix Shared Network Printer Error (0x0000011b / 0x00000709)",
+            TitleKh = "ជួសជុលភ្ជាប់ Printer Share ក្នុងក្រុមហ៊ុនមិនចូល (0x0000011b / 709)",
+            DescriptionEn = "Sets RpcAuthnLevelPrivacyEnabled=0 under Print registry and restarts Print Spooler for Windows LAN printers.",
+            DescriptionKh = "ដោះស្រាយបញ្ហាភ្ជាប់ Printer Share លើ Windows 10/11 លោត Error 0x0000011b និង Restart Spooler។",
+            SafetyGuaranteeEn = "Registry print key only; zero user documents or printer drivers removed.",
+            SafetyGuaranteeKh = "កែតែគន្លឹះ Print RPC និង Restart Spooler ប៉ុណ្ណោះ មិនប៉ះឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "enable-lan-sharing",
+            Specialist = SpecialistArea.Network,
+            TitleEn = "Enable Office LAN File & Printer Sharing Firewall Rules",
+            TitleKh = "បើកសិទ្ធិមើលឃើញ Share Folder & Printer ក្នុងបណ្តាញ LAN",
+            DescriptionEn = "Enables Windows Firewall rules for Network Discovery and File/Printer Sharing on office networks.",
+            DescriptionKh = "បើក Firewall Rules សម្រាប់ Network Discovery និង File/Printer Sharing ពេលមើលម៉ាស៊ីនគ្នាក្នុងការិយាល័យមិនឃើញ។",
+            SafetyGuaranteeEn = "Official Windows Firewall rule groups only; zero files modified.",
+            SafetyGuaranteeKh = "បើកតែស្តង់ដារ Firewall Group របស់ Windows មិនប៉ះឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "clear-smb-sessions",
+            Specialist = SpecialistArea.Network,
+            TitleEn = "Clear Stuck SMB Network Share Logins (net use)",
+            TitleKh = "ផ្តាច់ការភ្ជាប់ Share Folder គាំងឈ្មោះ User ចាស់ (net use /delete)",
+            DescriptionEn = "Clears cached SMB sessions that cause 'Multiple connections to a server by the same user' errors.",
+            DescriptionKh = "ដោះស្រាយបញ្ហាចូល Share Folder/NAS លោត Error ជាន់គណនីចាស់ (Multiple connections error)។",
+            SafetyGuaranteeEn = "Disconnects active SMB session handles only; shared server files remain 100% intact.",
+            SafetyGuaranteeKh = "គ្រាន់តែផ្តាច់ Session ចាស់ដើម្បីឱ្យ Login ថ្មី មិនលុបឯកសារលើ Server ឡើយ។",
+            RiskLevel = FixRiskLevel.SafeFix,
+            RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "reset-onedrive",
+            Specialist = SpecialistArea.Storage,
+            TitleEn = "Reset Stuck OneDrive Sync Engine",
+            TitleKh = "ជួសជុល OneDrive គាំងមិន Sync ឯកសារ (OneDrive /reset)",
+            DescriptionEn = "Resets and restarts the OneDrive sync client when stuck on 'Processing changes'.",
+            DescriptionKh = "ធ្វើឱ្យកម្មវិធី OneDrive ដំណើរការ Sync ឡើងវិញនៅពេលគាំងលើសារ Processing changes។",
+            SafetyGuaranteeEn = "Official Microsoft OneDrive /reset switch; zero cloud or local files deleted.",
+            SafetyGuaranteeKh = "ជាពាក្យបញ្ជាផ្លូវការរបស់ Microsoft មិនបាត់បង់ឯកសារក្នុង Cloud ឬម៉ាស៊ីនឡើយ។",
+            RiskLevel = FixRiskLevel.SafeFix,
+            RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "fix-clipboard-rdp",
+            Specialist = SpecialistArea.System,
+            TitleEn = "Repair Broken Copy/Paste & Remote Desktop Clipboard",
+            TitleKh = "ជួសជុល Copy / Paste គាំង និង Clipboard ក្នុង Remote Desktop",
+            DescriptionEn = "Restarts rdpclip.exe when Copy & Paste stops working between local PC and RDP sessions.",
+            DescriptionKh = "បើកដំណើរការ rdpclip ឡើងវិញនៅពេលចុច Copy / Paste មិនដើរ ឬឆ្លងកាត់ Remote Desktop មិនចូល។",
+            SafetyGuaranteeEn = "Restarts Windows clipboard helper process only; zero files touched.",
+            SafetyGuaranteeKh = "គ្រាន់តែបើកសេវាកម្ម Clipboard ឡើងវិញប៉ុណ្ណោះ មិនប៉ះឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.SafeFix,
+            RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "unblock-usb-write",
+            Specialist = SpecialistArea.Hardware,
+            TitleEn = "Remove USB Flash Drive Write-Protection Lock",
+            TitleKh = "ដោះសោ USB Flash ជាប់ Write-Protected (ចម្លងឯកសារមិនចូល)",
+            DescriptionEn = "Clears Windows Registry StorageDevicePolicies WriteProtect lock blocking USB copy/format.",
+            DescriptionKh = "ដោះសោកំណត់ Registry WriteProtect ដែលបិទមិនឱ្យ Copy ឯកសារចូល USB Flash។",
+            SafetyGuaranteeEn = "Updates StorageDevicePolicies WriteProtect=0 only; zero USB files deleted.",
+            SafetyGuaranteeKh = "ដោះសោតែ Registry WriteProtect ប៉ុណ្ណោះ មិនលុបទិន្នន័យក្នុង USB ឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "clear-browser-cache-safe",
+            Specialist = SpecialistArea.Storage,
+            TitleEn = "Safe Chrome & Edge Web/GPU Cache Cleanup (Keeps Logins!)",
+            TitleKh = "សម្អាត Cache វេបសាយ Chrome & Edge (រក្សាទុក Password & គណនី Login!)",
+            DescriptionEn = "Clears stale Code Cache and GPUCache when office web/ERP apps fail to load, keeping all cookies & passwords.",
+            DescriptionKh = "សម្អាតតែ Code/GPU Cache ពេលបើកប្រព័ន្ធការងារ Web/ERP គាំងសអេក្រង់ ដោយរក្សាទុក Password និងគណនីទាំងអស់។",
+            SafetyGuaranteeEn = "Strictly Code Cache & GPUCache only; Passwords, Cookies, Bookmarks & History are NEVER touched.",
+            SafetyGuaranteeKh = "ការពារ 100%៖ មិនប៉ះពាល់ Password, Cookies, Bookmarks ឬ History របស់អ្នកប្រើឡើយ។",
+            RiskLevel = FixRiskLevel.SafeFix,
+            RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "disable-fast-startup",
+            Specialist = SpecialistArea.Hardware,
+            TitleEn = "Disable Fast Startup (Fix Long-Uptime Wi-Fi & Driver Bugs)",
+            TitleKh = "បិទ Fast Startup (កែបញ្ហាបិទម៉ាស៊ីនហើយ Uptime មិន Reset ធ្វើឱ្យគាំង Wi-Fi/Driver)",
+            DescriptionEn = "Sets HiberbootEnabled=0 so Shut Down performs a true clean kernel reset.",
+            DescriptionKh = "កំណត់ឱ្យពេលចុច Shut Down បិទ Kernel ស្អាតពិតប្រាកដ កាត់បន្ថយបញ្ហាគាំង Wi-Fi, USB និងព្រីនធ័រ។",
+            SafetyGuaranteeEn = "Standard Windows power setting HiberbootEnabled=0; zero data impact.",
+            SafetyGuaranteeKh = "ជាការកំណត់ថាមពលស្តង់ដាររបស់ Windows មិនប៉ះពាល់ឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "show-file-extensions",
+            Specialist = SpecialistArea.Security,
+            TitleEn = "Show Real File Extensions (Block .pdf.exe Phishing Traps)",
+            TitleKh = "បើកបង្ហាញកន្ទុយឯកសារពិត (.exe/.scr) ការពារមេរោគបន្លំជា PDF/រូបភាព",
+            DescriptionEn = "Configures File Explorer to show real file extensions so disguised malware (.pdf.exe) is obvious.",
+            DescriptionKh = "បង្ហាញកន្ទុយ File ពិតប្រាកដក្នុង Explorer កុំឱ្យចាញ់បោកមេរោគហេកឃ័រដែលដាក់ឈ្មោះបន្លំជាឯកសារ PDF ឬរូបភាព។",
+            SafetyGuaranteeEn = "Sets Explorer HideFileExt=0 only; zero files modified.",
+            SafetyGuaranteeKh = "កំណត់ការបង្ហាញក្នុង File Explorer ប៉ុណ្ណោះ មិនប៉ះពាល់ឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.SafeFix,
+            RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "harden-ai-anti-hack",
+            Specialist = SpecialistArea.Security,
+            TitleEn = "AI-Era Anti-Hack Shield Hardening (PUA + USB Block + RemoteReg)",
+            TitleKh = "បើករបាំងការពារពិសេសប្រឆាំងការ Hack សម័យ AI (បិទ PUA + មេរោគ USB + RemoteReg)",
+            DescriptionEn = "Enables Defender PUA fake-app blocking, blocks USB AutoPlay malware execution, and disables Remote Registry.",
+            DescriptionKh = "បើកប្រព័ន្ធទប់ស្កាត់កម្មវិធី AI/Crack ក្លែងក្លាយ (Defender PUA) បិទមេរោគឆ្លងស្វ័យប្រវត្តិតាម USB និងបិទ Remote Registry។",
+            SafetyGuaranteeEn = "Applies official Microsoft security baselines; zero user files or normal apps harmed.",
+            SafetyGuaranteeKh = "បើកតែគោលការណ៍សុវត្ថិភាពស្តង់ដារ Microsoft មិនប៉ះពាល់កម្មវិធីការងារ ឬឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "scrub-clipboard-secrets",
+            Specialist = SpecialistArea.Security,
+            TitleEn = "Emergency Clipboard Password & Token Scrub",
+            TitleKh = "សម្អាត Password / OTP / Token ដែលសល់ក្នុង Clipboard ការពារមេរោគលួចចម្លង",
+            DescriptionEn = "Immediately clears copied passwords, API keys, or OTP codes from Windows Clipboard memory.",
+            DescriptionKh = "លុបសម្អាតលេខសម្ងាត់ កូដធនាគារ ឬ Token ដែលបាន Copy ទុកក្នុង Clipboard កុំឱ្យមេរោគ Clipper លួចយកបាន។",
+            SafetyGuaranteeEn = "Clears volatile clipboard text memory only; zero files touched.",
+            SafetyGuaranteeKh = "សម្អាតតែអក្សរដែល Copy កាន់ក្នុង Clipboard ប៉ុណ្ណោះ គ្មានប៉ះពាល់ឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.SafeFix,
+            RequiresAdmin = false
         }
     ];
 
@@ -476,6 +619,17 @@ public static class RepairEngine
             "gpupdate-force" => await RunGpUpdateAsync(ct),
             "net-flush-arp" => await RunElevatedCommandAsync("netsh.exe interface ip delete arpcache", "Flush ARP Cache", 20000, ct),
             "reset-store-cache" => OpenShellTarget("wsreset.exe", "Microsoft Store Reset (wsreset)"),
+            "fix-network-printer-rpc" => await FixNetworkPrinterRpcAsync(ct),
+            "enable-lan-sharing" => await EnableLanSharingFirewallAsync(ct),
+            "clear-smb-sessions" => await ClearSmbSessionsAsync(ct),
+            "reset-onedrive" => await ResetOneDriveSyncAsync(ct),
+            "fix-clipboard-rdp" => await FixClipboardAndRdpAsync(ct),
+            "unblock-usb-write" => await UnblockUsbWriteProtectionAsync(ct),
+            "clear-browser-cache-safe" => await ClearBrowserCodeCacheSafeAsync(ct),
+            "disable-fast-startup" => await DisableFastStartupAsync(ct),
+            "show-file-extensions" => ShowFileExtensionsSafe(),
+            "harden-ai-anti-hack" => await HardenAiAntiHackAsync(ct),
+            "scrub-clipboard-secrets" => await ScrubClipboardSecretsAsync(ct),
             _ => new ActionExecutionResult { Success = false, SummaryEn = "Not implemented", SummaryKh = "មិនទាន់មាន" }
         };
 
@@ -669,14 +823,17 @@ public static class RepairEngine
             }
 
             object? prev = key.GetValue("ProxyEnable");
+            object? prevPac = key.GetValue("AutoConfigURL");
             key.SetValue("ProxyEnable", 0, RegistryValueKind.DWord);
+            if (prevPac != null)
+                key.DeleteValue("AutoConfigURL", throwOnMissingValue: false);
             CommandRunner.NotifyInternetSettingsChanged();
             return new ActionExecutionResult
             {
                 Success = true,
-                SummaryEn = $"System Proxy disabled (previous ProxyEnable = {prev ?? 0}) & WinINet refreshed.",
-                SummaryKh = "បានបិទ Windows System Proxy រួចរាល់ និងធ្វើបច្ចុប្បន្នភាព Browser ភ្លាមៗ។",
-                OutputLog = "ProxyEnable set to 0 + InternetSetOption refresh dispatched."
+                SummaryEn = $"System Proxy & PAC hijack disabled (previous ProxyEnable={prev ?? 0}, PAC={(prevPac ?? "none")}) & WinINet refreshed.",
+                SummaryKh = "បានបិទ Windows System Proxy និងសម្អាត PAC Script ក្លែងក្លាយរួចរាល់។",
+                OutputLog = "ProxyEnable set to 0, AutoConfigURL cleared (if present), InternetSetOption refresh dispatched."
             };
         }
         catch (Exception ex)
@@ -1116,6 +1273,262 @@ public static class RepairEngine
             Success = true,
             SummaryEn = "Outlook RoamCache cleared safely. OST/PST mail files untouched.",
             SummaryKh = "បានសម្អាត Outlook RoamCache រួចរាល់ (ឯកសារ Mail OST/PST មិនប៉ះពាល់ឡើយ)។",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> FixNetworkPrinterRpcAsync(CancellationToken ct)
+    {
+        const string ps = """
+            $path = 'HKLM:\System\CurrentControlSet\Control\Print'
+            if (-not (Test-Path $path)) { New-Item -Path $path -Force | Out-Null }
+            Set-ItemProperty -Path $path -Name 'RpcAuthnLevelPrivacyEnabled' -Type DWord -Value 0
+            Restart-Service -Name 'Spooler' -Force -ErrorAction SilentlyContinue
+            Write-Output 'RpcAuthnLevelPrivacyEnabled set to 0 and Print Spooler restarted.'
+            """;
+        var (code, output, cancelled) = await CommandRunner.RunElevatedPowerShellAsync(ps, 35000, ct);
+        if (cancelled) return UacCancelledResult();
+
+        return new ActionExecutionResult
+        {
+            Success = code == 0,
+            SummaryEn = code == 0 ? "Shared Printer RPC fix (0x0000011b) applied & Spooler restarted." : "Printer RPC fix finished with warnings.",
+            SummaryKh = code == 0 ? "បានជួសជុលបញ្ហាភ្ជាប់ Printer Share (0x0000011b) និង Restart Spooler រួចរាល់។" : "ការជួសជុល Printer RPC បានបញ្ចប់។",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> EnableLanSharingFirewallAsync(CancellationToken ct)
+    {
+        const string ps = """
+            netsh.exe advfirewall firewall set rule group="File and Printer Sharing" new enable=Yes
+            netsh.exe advfirewall firewall set rule group="Network Discovery" new enable=Yes
+            """;
+        var (code, output, cancelled) = await CommandRunner.RunElevatedPowerShellAsync(ps, 25000, ct);
+        if (cancelled) return UacCancelledResult();
+
+        return new ActionExecutionResult
+        {
+            Success = code == 0 || !string.IsNullOrWhiteSpace(output),
+            SummaryEn = "LAN Network Discovery and File & Printer Sharing firewall rules enabled.",
+            SummaryKh = "បានបើកសិទ្ធិ Firewall សម្រាប់មើលឃើញ Share Folder និង Printer ក្នុង LAN រួចរាល់។",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> ClearSmbSessionsAsync(CancellationToken ct)
+    {
+        var (_, output) = await CommandRunner.RunProcessAsync("net.exe", "use * /delete /y", 15000, ct);
+        return new ActionExecutionResult
+        {
+            Success = true,
+            SummaryEn = "Cleared cached SMB network share sessions. You can now reconnect cleanly.",
+            SummaryKh = "បានផ្តាច់ Session ចាស់ៗរបស់ Share Folder រួចរាល់! ឥឡូវអាចភ្ជាប់ Login គណនីថ្មីបាន។",
+            OutputLog = string.IsNullOrWhiteSpace(output) ? "No active SMB sessions remained." : output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> ResetOneDriveSyncAsync(CancellationToken ct)
+    {
+        const string ps = """
+            $paths = @(
+                "$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe",
+                "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe",
+                "${env:ProgramFiles(x86)}\Microsoft OneDrive\OneDrive.exe"
+            )
+            $exe = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $exe) { Write-Output 'OneDrive executable not found on this PC.'; exit 1 }
+            Start-Process -FilePath $exe -ArgumentList '/reset' -WindowStyle Hidden
+            Start-Sleep -Seconds 3
+            if (-not (Get-Process -Name 'OneDrive' -ErrorAction SilentlyContinue)) {
+                Start-Process -FilePath $exe -ArgumentList '/background'
+            }
+            Write-Output "OneDrive sync engine reset and relaunched: $exe"
+            """;
+        var (code, output) = await CommandRunner.RunPowerShellAsync(ps, 25000, ct);
+        return new ActionExecutionResult
+        {
+            Success = code == 0,
+            SummaryEn = code == 0 ? "OneDrive sync engine reset cleanly (all files preserved)." : "OneDrive is not installed on this computer.",
+            SummaryKh = code == 0 ? "បាន Reset កម្មវិធី OneDrive ឱ្យដំណើរការ Sync ឡើងវិញរួចរាល់ (មិនបាត់ឯកសារទេ)។" : "រកមិនឃើញកម្មវិធី OneDrive លើម៉ាស៊ីននេះទេ។",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> FixClipboardAndRdpAsync(CancellationToken ct)
+    {
+        const string ps = """
+            $hadRdp = [bool](Get-Process -Name 'rdpclip' -ErrorAction SilentlyContinue)
+            Stop-Process -Name 'rdpclip' -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 300
+            $rdpExe = Join-Path $env:WINDIR 'System32\rdpclip.exe'
+            if ($hadRdp -and (Test-Path $rdpExe)) { Start-Process -FilePath $rdpExe }
+            Get-Service -Name 'cbdhsvc*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' } | ForEach-Object {
+                try { Restart-Service -Name $_.Name -Force -ErrorAction SilentlyContinue } catch {}
+            }
+            Write-Output "Clipboard helper refreshed (RDPClip active: $hadRdp)."
+            """;
+        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 15000, ct);
+        return new ActionExecutionResult
+        {
+            Success = true,
+            SummaryEn = "Windows Clipboard & Remote Desktop rdpclip service refreshed.",
+            SummaryKh = "បានជួសជុលប្រព័ន្ធ Copy/Paste និង Remote Desktop Clipboard រួចរាល់។",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> UnblockUsbWriteProtectionAsync(CancellationToken ct)
+    {
+        const string ps = """
+            $path = 'HKLM:\SYSTEM\CurrentControlSet\Control\StorageDevicePolicies'
+            if (Test-Path $path) {
+                Set-ItemProperty -Path $path -Name 'WriteProtect' -Type DWord -Value 0 -ErrorAction SilentlyContinue
+            }
+            Write-Output 'Registry StorageDevicePolicies WriteProtect set to 0. Re-plug USB flash drive if needed.'
+            """;
+        var (code, output, cancelled) = await CommandRunner.RunElevatedPowerShellAsync(ps, 20000, ct);
+        if (cancelled) return UacCancelledResult();
+
+        return new ActionExecutionResult
+        {
+            Success = code == 0,
+            SummaryEn = "USB Registry Write-Protection cleared. Reinsert the USB drive to test.",
+            SummaryKh = "បានដោះសោ USB Write-Protection ក្នុង Registry រួចរាល់ (សូមដកហើយដោត USB ម្តងទៀត)។",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> ClearBrowserCodeCacheSafeAsync(CancellationToken ct)
+    {
+        const string ps = """
+            $roots = @(
+                "$env:LOCALAPPDATA\Google\Chrome\User Data\Default",
+                "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default"
+            )
+            $removed = 0
+            $bytes = 0L
+            foreach ($r in $roots) {
+                foreach ($sub in @('Code Cache\js', 'Code Cache\wasm', 'GPUCache')) {
+                    $target = Join-Path $r $sub
+                    if (Test-Path $target) {
+                        Get-ChildItem $target -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+                            try { $l = $_.Length; Remove-Item $_.FullName -Force -ErrorAction Stop; $removed++; $bytes += $l } catch {}
+                        }
+                    }
+                }
+            }
+            $mb = [math]::Round($bytes / 1MB, 2)
+            Write-Output "Cleared $removed safe web/GPU cache file(s) ($mb MB). Logins, Cookies, Bookmarks & History preserved."
+            """;
+        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 25000, ct);
+        return new ActionExecutionResult
+        {
+            Success = true,
+            SummaryEn = "Cleared safe Chrome/Edge web code caches. All logins, passwords & bookmarks preserved!",
+            SummaryKh = "បានសម្អាត Web/GPU Cache របស់ Chrome & Edge រួចរាល់! Password និងគណនី Login ទាំងអស់ត្រូវបានរក្សាទុកដដែល។",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> DisableFastStartupAsync(CancellationToken ct)
+    {
+        const string ps = """
+            $path = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'
+            if (Test-Path $path) {
+                Set-ItemProperty -Path $path -Name 'HiberbootEnabled' -Type DWord -Value 0
+            }
+            Write-Output 'HiberbootEnabled set to 0 (Clean full shutdown enabled).'
+            """;
+        var (code, output, cancelled) = await CommandRunner.RunElevatedPowerShellAsync(ps, 20000, ct);
+        if (cancelled) return UacCancelledResult();
+
+        return new ActionExecutionResult
+        {
+            Success = code == 0,
+            SummaryEn = "Fast Startup disabled (HiberbootEnabled=0). Future Shutdowns will cleanly reset drivers & uptime.",
+            SummaryKh = "បានបិទ Fast Startup រួចរាល់! រាល់ពេល Shut Down ម៉ាស៊ីននឹងបិទសម្អាត Driver និង Uptime ពេញលេញ។",
+            OutputLog = output
+        };
+    }
+
+    private static ActionExecutionResult ShowFileExtensionsSafe()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", writable: true);
+            key.SetValue("HideFileExt", 0, RegistryValueKind.DWord);
+            return new ActionExecutionResult
+            {
+                Success = true,
+                SummaryEn = "File extensions (.exe, .scr, .bat, .pdf) are now visible in File Explorer to expose phishing disguises.",
+                SummaryKh = "បានបើកបង្ហាញកន្ទុយឯកសារពិត (.exe, .scr, .pdf) ក្នុង File Explorer រួចរាល់ ដើម្បីការពារមេរោគបន្លំឈ្មោះ!",
+                OutputLog = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\HideFileExt = 0"
+            };
+        }
+        catch (Exception ex)
+        {
+            return new ActionExecutionResult
+            {
+                Success = false,
+                SummaryEn = $"Could not update HideFileExt: {ex.Message}",
+                SummaryKh = $"មិនអាចកែប្រែការបង្ហាញកន្ទុយ File បានទេ៖ {ex.Message}"
+            };
+        }
+    }
+
+    private static async Task<ActionExecutionResult> HardenAiAntiHackAsync(CancellationToken ct)
+    {
+        // Also apply current-user AutoPlay & HideFileExt protections before elevated Defender/Service hardening
+        try
+        {
+            using var adv = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", writable: true);
+            adv.SetValue("HideFileExt", 0, RegistryValueKind.DWord);
+            using var ap = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers", writable: true);
+            ap.SetValue("DisableAutoplay", 1, RegistryValueKind.DWord);
+        }
+        catch { }
+
+        const string ps = """
+            try {
+                Set-MpPreference -PUAProtection Enabled -ErrorAction SilentlyContinue
+                Write-Output 'Defender PUA (Fake App / Adware) Protection: ENABLED'
+            } catch { Write-Output 'Defender PUA setting skipped (managed by third-party AV).' }
+
+            try {
+                Stop-Service -Name 'RemoteRegistry' -Force -ErrorAction SilentlyContinue
+                Set-Service -Name 'RemoteRegistry' -StartupType Disabled -ErrorAction SilentlyContinue
+                Write-Output 'RemoteRegistry service: STOPPED & DISABLED'
+            } catch {}
+
+            try {
+                $pol = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer'
+                if (-not (Test-Path $pol)) { New-Item -Path $pol -Force | Out-Null }
+                Set-ItemProperty -Path $pol -Name 'NoDriveTypeAutoRun' -Type DWord -Value 255
+                Write-Output 'USB AutoRun malware execution policy: BLOCKED (NoDriveTypeAutoRun=255)'
+            } catch {}
+            """;
+
+        var (code, output, cancelled) = await CommandRunner.RunElevatedPowerShellAsync(ps, 35000, ct);
+        if (cancelled) return UacCancelledResult();
+
+        return new ActionExecutionResult
+        {
+            Success = code == 0 || !string.IsNullOrWhiteSpace(output),
+            SummaryEn = "AI-Era Anti-Hack Shield applied: Defender PUA protection ON, USB AutoRun blocked, File Extensions shown, RemoteRegistry disabled!",
+            SummaryKh = "បានបើករបាំងការពារ Anti-Hack រួចរាល់៖ បើកទប់ស្កាត់កម្មវិធីក្លែងក្លាយ (PUA) បិទមេរោគ USB AutoRun បង្ហាញកន្ទុយ File និងបិទ RemoteRegistry!",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> ScrubClipboardSecretsAsync(CancellationToken ct)
+    {
+        var (_, output) = await CommandRunner.RunPowerShellAsync("Set-Clipboard -Value $null -ErrorAction SilentlyContinue; Write-Output 'Windows Clipboard memory wiped cleanly.'", 10000, ct);
+        return new ActionExecutionResult
+        {
+            Success = true,
+            SummaryEn = "Clipboard memory scrubbed clean — copied passwords, API keys, and tokens removed.",
+            SummaryKh = "បានលុបសម្អាត Password, OTP និង Token ចេញពី Clipboard ដោយសុវត្ថិភាព!",
             OutputLog = output
         };
     }

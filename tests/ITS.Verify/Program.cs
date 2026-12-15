@@ -33,8 +33,8 @@ Assert(SafetyGuard.IsPathSafeForTempCleanup(tempFile), "SafetyGuard allows %TEMP
 Assert(SafetyGuard.IsPathSafeForTempCleanup(prefetchFile), "SafetyGuard allows Prefetch .pf files");
 Assert(!SafetyGuard.IsPathSafeForTempCleanup(prefetchLayout), "SafetyGuard protects Prefetch Layout.ini");
 
-// 2. RepairEngine catalog checks (including Desktop & IT Technician tools)
-Assert(RepairEngine.Catalog.Count >= 32, $"RepairEngine catalog count: {RepairEngine.Catalog.Count}");
+// 2. RepairEngine catalog checks (43 guarded actions including Workplace & AI-Era Cyber tools)
+Assert(RepairEngine.Catalog.Count == 43, $"RepairEngine catalog count: {RepairEngine.Catalog.Count}");
 Assert(RepairEngine.FindById("clean-prefetch") != null, "clean-prefetch present");
 Assert(RepairEngine.FindById("chkdsk-scan") != null, "chkdsk-scan present");
 Assert(RepairEngine.FindById("run-cleanmgr") != null, "cleanmgr present");
@@ -46,6 +46,17 @@ Assert(RepairEngine.FindById("sync-time") != null, "sync-time present");
 Assert(RepairEngine.FindById("restart-audio") != null, "restart-audio present");
 Assert(RepairEngine.FindById("battery-report") != null, "battery-report present");
 Assert(RepairEngine.FindById("winget-check") != null, "winget-check present");
+Assert(RepairEngine.FindById("fix-network-printer-rpc") != null, "fix-network-printer-rpc present");
+Assert(RepairEngine.FindById("enable-lan-sharing") != null, "enable-lan-sharing present");
+Assert(RepairEngine.FindById("clear-smb-sessions") != null, "clear-smb-sessions present");
+Assert(RepairEngine.FindById("reset-onedrive") != null, "reset-onedrive present");
+Assert(RepairEngine.FindById("fix-clipboard-rdp") != null, "fix-clipboard-rdp present");
+Assert(RepairEngine.FindById("unblock-usb-write") != null, "unblock-usb-write present");
+Assert(RepairEngine.FindById("clear-browser-cache-safe") != null, "clear-browser-cache-safe present");
+Assert(RepairEngine.FindById("disable-fast-startup") != null, "disable-fast-startup present");
+Assert(RepairEngine.FindById("show-file-extensions") != null, "show-file-extensions present");
+Assert(RepairEngine.FindById("harden-ai-anti-hack") != null, "harden-ai-anti-hack present");
+Assert(RepairEngine.FindById("scrub-clipboard-secrets") != null, "scrub-clipboard-secrets present");
 Assert(RepairEngine.Catalog.All(a => !string.IsNullOrWhiteSpace(a.TitleKh) && !string.IsNullOrWhiteSpace(a.SafetyGuaranteeKh)),
     "All repair actions have Khmer localization & safety guarantees");
 
@@ -109,13 +120,40 @@ Assert(cctvCalc.PerCameraMbps == 1.65 && cctvCalc.TotalBandwidthMbps == 13.2 && 
 string rtspTpl = CctvEngine.GenerateRtspUrls("Hikvision", "192.168.1.64", 554, "admin");
 Assert(rtspTpl.Contains("Streaming/Channels/101"), "CCTV RTSP URL template generates Hikvision channel 101");
 
-// 9. DesktopEngineerEngine checks
+// 9. DesktopEngineerEngine & Workplace checks
 var deskEnv = await DesktopEngineerEngine.GetDesktopEnvironmentAsync();
 Assert(!string.IsNullOrWhiteSpace(deskEnv.JoinType), $"Desktop Environment detected: {deskEnv.JoinType} ({deskEnv.DomainOrWorkgroup})");
 var apps = DesktopEngineerEngine.GetInstalledSoftware();
 Assert(apps.Count > 5, $"Installed software inventory loaded: {apps.Count} apps");
+var hogs = DesktopEngineerEngine.GetTopResourceHogs(10);
+Assert(hogs.Count > 0 && hogs.All(h => h.MemoryMb >= 0), $"Top Resource Hogs loaded: {hogs.Count} processes (top: {hogs[0].Name} {hogs[0].MemoryMb} MB)");
+var wifiList = await DesktopEngineerEngine.GetSavedWifiCredentialsAsync();
+Assert(wifiList != null, $"Saved Wi-Fi credentials check executed cleanly ({wifiList?.Count ?? 0} profile(s))");
 
-// 10. Ticket summary check
+// 10. CyberSecurityEngine AI-Era Anti-Hack checks
+var cyber = await CyberSecurityEngine.RunCyberAuditAsync();
+Assert(cyber.CyberScore is >= 10 and <= 100 && cyber.Checks.Count >= 3,
+    $"CyberSecurityEngine 8-vector audit: Score={cyber.CyberScore}/100, Checks={cyber.Checks.Count}, Outbound={cyber.ExternalConnections.Count}, Ext={cyber.BrowserExtensions.Count}");
+
+string cmdExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe");
+var cmdInspect = await CyberSecurityEngine.InspectSuspectFileAsync(cmdExe);
+Assert(cmdInspect.Exists && cmdInspect.Sha256.Length == 64 && !cmdInspect.HasDoubleExtensionTrap,
+    $"File Verifier SHA-256 & signature check on cmd.exe: Sig={cmdInspect.SignatureStatus}, SHA256={cmdInspect.Sha256[..16]}...");
+
+string fakePhishFile = Path.Combine(Path.GetTempPath(), $"ITS_Phish_Test_{Guid.NewGuid():N}.pdf.exe");
+await File.WriteAllTextAsync(fakePhishFile, "dummy-non-executable-test");
+try
+{
+    var phishInspect = await CyberSecurityEngine.InspectSuspectFileAsync(fakePhishFile);
+    Assert(phishInspect.Exists && phishInspect.HasDoubleExtensionTrap && !phishInspect.IsTrustedSignature,
+        "File Verifier detects double-extension (.pdf.exe) phishing disguise");
+}
+finally
+{
+    try { File.Delete(fakePhishFile); } catch { }
+}
+
+// 11. Ticket summary check
 string summary = ReportExporter.BuildPlainTextTicketSummary(snap, issues);
 Assert(summary.Contains(snap.SerialNumber) && summary.Contains("BSOD / Dump"), "Ticket summary includes Serial & BSOD fields");
 

@@ -4,8 +4,10 @@ using System.Net.NetworkInformation;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using ITS.Core;
 
 namespace ITS;
@@ -23,7 +25,12 @@ public partial class MainWindow : Window
     private List<ServiceStatusInfo> _servicesCache = [];
     private List<CctvDeviceInfo> _lastCctvDevices = [];
     private List<LanDeviceInfo> _lastLanDevices = [];
+    private List<ProcessHogInfo> _lastHogs = [];
+    private List<WifiCredentialInfo> _lastWifi = [];
+    private CyberAuditReport? _lastCyberReport;
+    private FileInspectionResult? _lastFileInspection;
     private string _repairCategoryFilter = "All";
+    private string _repairSearchQuery = "";
     private bool _showExposedPortsOnly;
     private bool _isBusy;
     private bool _netProbeRunning;
@@ -52,8 +59,10 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) =>
         {
+            RefreshResourceHogs();
             await RunAutoDiagnoseAsync();
             await LoadDesktopEnvironmentAsync();
+            await RunCyberAuditUIAsync(silent: true);
         };
         Closed += (_, _) =>
         {
@@ -138,7 +147,8 @@ public partial class MainWindow : Window
 
     private void ApplyLanguageText()
     {
-        TxtBrandSub.Text = L.T("All-In-One IT Engineering Suite", "ឈុតឧបករណ៍ IT Support គ្រប់ជំនាញ");
+        TxtBrandSub.Text = L.T("Cyber Defense & IT Engineering", "ការពារ Anti-Hack & ជំនួយការ IT");
+        TxtGlobalSearchHint.Text = L.T("Quick find fix/tool (Ctrl+K)...", "ស្វែងរកមុខងារជួសជុលរហ័ស (Ctrl+K)...");
         TxtNavHeader.Text = L.T("TRIAGE & DIAGNOSTICS", "វិភាគ & ជួសជុលរហ័ស");
         LblNavDiagnose.Text = L.T("Auto-Diagnose", "ស្កេនរកបញ្ហាស្វ័យប្រវត្តិ");
         LblNavRepairs.Text = L.T($"IT Technician ({RepairEngine.Catalog.Count})", $"ជួសជុលរហ័ស ({RepairEngine.Catalog.Count})");
@@ -151,7 +161,7 @@ public partial class MainWindow : Window
         LblNavCctv.Text = L.T("CCTV & IP Camera", "កាមេរ៉ាសុវត្ថិភាព (CCTV)");
 
         TxtNavSec.Text = L.T("PROTECTION & AUDIT", "ការពារ & កំណត់ត្រា");
-        LblNavSecurity.Text = L.T("Security & Shield", "ការពារ & សុវត្ថិភាព");
+        LblNavSecurity.Text = L.T("Cyber & Anti-Hack", "ការពារ Anti-Hack (សម័យ AI)");
         LblNavAudit.Text = L.T("Safety & Activity", "ប្រវត្តិ & ការការពារ");
 
         TxtShieldTitle.Text = L.T("🔒 Zero-Data-Loss Guard", "🔒 ការពារឯកសារសំខាន់ 100%");
@@ -174,6 +184,14 @@ public partial class MainWindow : Window
         TxtLiveNetBadge.Text = L.T("● LIVE", "● ផ្ទាល់");
 
         LblFindingsTitle.Text = L.T("Specialist Findings & One-Click Safe Fixes", "លទ្ធផលវិភាគរបស់អ្នកជំនាញ និងការជួសជុលដោយសុវត្ថិភាព");
+        LblQuickHubTitle.Text = L.T("⚡ WORKPLACE & CYBER:", "⚡ មុខងារប្រចាំថ្ងៃ & ការពារ:");
+        BtnHubCyber.Content = L.T("🛡️ AI Anti-Hack Scan", "🛡️ ស្កេនការពារ Hack");
+        BtnHubPrinterRpc.Content = L.T("🖨️ Fix Printer 0x11b", "🖨️ កែ Printer 0x11b");
+        BtnHubWifi.Content = L.T("📶 Wi-Fi Passwords", "📶 មើលលេខសម្ងាត់ Wi-Fi");
+        BtnHubSlowPc.Content = L.T("🔥 Slow PC Hogs", "🔥 រកកម្មវិធីស៊ី RAM/CPU");
+        BtnHubOneDrive.Content = L.T("☁️ Reset OneDrive", "☁️ កែ OneDrive គាំង");
+        BtnHubClipScrub.Content = L.T("🧹 Scrub Clipboard", "🧹 លុប Password ក្នុង Copy");
+        BtnHubSpeed.Content = L.T("🚀 Speed Test", "🚀 វាស់ល្បឿន Net");
         BtnAutoFixSafe.Content = L.T("✨ Auto-Fix Safe Issues", "✨ ជួសជុលបញ្ហាសុវត្ថិភាពទាំងអស់");
         LblRepairsHeader.Text = L.T("IT Technician Repair Toolkit (Guarded Against Data Loss)", "ឧបករណ៍ជួសជុល IT (ការពារមិនឱ្យបាត់បង់ឯកសារ)");
         BtnCatAll.Content = L.T("All", "ទាំងអស់");
@@ -184,14 +202,26 @@ public partial class MainWindow : Window
         BtnCatSecurity.Content = L.T("Security", "សុវត្ថិភាព");
 
         // Desktop Support View
-        LblDesktopHeader.Text = L.T("Desktop Support Engineer — Domain, Printers, Asset, Disk & BSOD", "ជំនួយការកុំព្យូទ័រ (Desktop Support) — Domain, ព្រីនធ័រ, Serial, ថាស & BSOD");
+        LblDesktopHeader.Text = L.T("Desktop Support Engineer — Domain, Printers, Wi-Fi Keys, Slow PC Hogs & BSOD", "ជំនួយការកុំព្យូទ័រ (Desktop) — Domain, ព្រីនធ័រ, Wi-Fi Password, កម្មវិធីគាំងយឺត & BSOD");
         BtnRefreshDesktop.Content = L.T("🔄 Refresh Desktop Info", "🔄 ធ្វើបច្ចុប្បន្នភាព");
+        BtnDeskPrinterRpc.Content = L.T("🖨️ Fix Shared Printer 0x11b", "🖨️ កែ Printer Share 0x11b");
         BtnDeskTeams.Content = L.T("💬 Clear Teams Cache", "💬 សម្អាត Teams Cache");
         BtnDeskOutlook.Content = L.T("📧 Clear Outlook RoamCache", "📧 សម្អាត Outlook Cache");
+        BtnDeskOneDrive.Content = L.T("☁️ Reset OneDrive", "☁️ កែ OneDrive គាំង");
+        BtnDeskBrowserCache.Content = L.T("🌐 Clean Web/ERP Cache", "🌐 សម្អាត Cache Web (រក្សា Login)");
+        BtnDeskClipboard.Content = L.T("📋 Fix Copy/Paste & RDP", "📋 កែ Copy/Paste & RDP");
+        BtnDeskUsbUnlock.Content = L.T("🔌 Unlock USB Write", "🔌 ដោះសោ USB Write-Protect");
+        BtnDeskSmbClear.Content = L.T("📂 Clear SMB Login", "📂 ផ្តាច់ Share ចាស់ (net use)");
         BtnDeskGpo.Content = L.T("🏢 gpupdate /force", "🏢 ទាញគោលការណ៍ gpupdate");
         BtnDeskSpooler.Content = L.T("🖨️ Clear Print Spooler", "🖨️ ជួសជុលព្រីនធ័រគាំង");
         BtnDeskBattery.Content = L.T("🔋 Battery Report", "🔋 ពិនិត្យសុខភាពថ្ម");
         BtnDeskStore.Content = L.T("🏬 Reset MS Store", "🏬 ជួសជុល MS Store");
+        LblHogsTitle.Text = L.T("🔥 Top Memory & CPU Hogs (Why Is PC Slow?)", "🔥 កម្មវិធីប្រើ RAM & CPU ខ្ពស់បំផុត (រកមូលហេតុម៉ាស៊ីនយឺត)");
+        BtnRefreshHogs.Content = L.T("🔄 Refresh", "🔄 ពិនិត្យថ្មី");
+        LblWifiTitle.Text = L.T("📶 Saved Office Wi-Fi Passwords", "📶 មើលលេខសម្ងាត់ Wi-Fi ដែលធ្លាប់ភ្ជាប់");
+        BtnLoadWifi.Content = L.T("🔑 Reveal Wi-Fi Keys", "🔑 បង្ហាញ Wi-Fi Password");
+        if (_lastWifi.Count == 0)
+            TxtWifiHint.Text = L.T("Click 'Reveal Wi-Fi Keys' to view saved Wi-Fi SSIDs and passwords on this PC.", "ចុចប៊ូតុង 'បង្ហាញ Wi-Fi Password' ដើម្បីមើលឈ្មោះ Wi-Fi និងលេខសម្ងាត់ដែលរក្សាទុកលើម៉ាស៊ីននេះ។");
         LblDesktopEnvTitle.Text = L.T("🏢 Enterprise Identity, Domain, Local Admins & Mapped Drives", "🏢 ព័ត៌មាន Domain / Entra ID, Admin ម៉ាស៊ីន និងថាសបណ្តាញ");
         LblDeskCardDomain.Text = L.T("DOMAIN / ENTRA ID", "ស្ថានភាព DOMAIN / ENTRA ID");
         LblDeskCardAdmins.Text = L.T("LOCAL ADMINISTRATORS", "អ្នកគ្រប់គ្រងម៉ាស៊ីន (ADMINS)");
@@ -228,6 +258,8 @@ public partial class MainWindow : Window
         BtnNetFlushDns.Content = L.T("Flush DNS", "សម្អាត DNS");
         BtnNetRenewDhcp.Content = L.T("Renew DHCP", "សុំ IP ថ្មី (DHCP)");
         BtnNetDisableProxy.Content = L.T("Disable Proxy", "បិទ Proxy");
+        BtnNetLanShare.Content = L.T("Enable LAN Sharing", "បើក LAN Share/Printer");
+        BtnNetClearSmb.Content = L.T("Clear SMB Sessions", "ផ្តាច់ SMB ចាស់");
         BtnNetFlushArp.Content = L.T("Flush ARP", "សម្អាត ARP");
         BtnNetResetWinsock.Content = L.T("Reset Winsock", "ជួសជុល Winsock");
         BtnShowRoutes.Content = L.T("🗺️ Route Table", "🗺️ មើល Route Table");
@@ -308,13 +340,28 @@ public partial class MainWindow : Window
         LblPoeSwitchW.Text = L.T("Switch Watts", "កម្លាំង Switch (W)");
         BtnCalcPoe.Content = L.T("Check PoE", "ពិនិត្យ PoE");
 
-        // Security View
-        LblSecHeader.Text = L.T("Protection Shield, Quarantine & System Restore", "ប្រព័ន្ធការពារ Quarantine និង System Restore");
+        // Security / Cyber Anti-Hack View
+        LblSecHeader.Text = L.T("🛡️ Cyber & Anti-Hack Shield — AI-Era Infostealer, Phishing & Outbound Radar", "🛡️ ប្រព័ន្ធការពារ Anti-Hack សម័យ AI — ស្កេនមេរោគលួចទិន្នន័យ, ឯកសារបន្លំ & ការភ្ជាប់ក្រៅ");
+        BtnRunCyberScan.Content = L.T("🔍 Deep Cyber Audit", "🔍 ស្កេនសុវត្ថិភាពស៊ីជម្រៅ");
+        LblCyberScoreTitle.Text = L.T("CYBER SHIELD SCORE", "ពិន្ទុសុវត្ថិភាព CYBER");
+        LblCyberConnKpi.Text = L.T("OUTBOUND RADAR", "ការភ្ជាប់ចេញក្រៅ");
+        LblCyberExtKpi.Text = L.T("BROWSER EXTENSIONS", "កម្មវិធីបន្ថែម BROWSER");
+        LblCyberRemoteKpi.Text = L.T("REMOTE CONTROL WATCH", "តាមដានកម្មវិធីបញ្ជាពីចម្ងាយ");
+        BtnSecAiHarden.Content = L.T("🛡️ Activate AI Anti-Hack Shield", "🛡️ បើករបាំងការពារ Anti-Hack សម័យ AI");
+        BtnSecShowExt.Content = L.T("👁️ Show File Extensions (.exe)", "👁️ បង្ហាញកន្ទុយ File (.exe)");
+        BtnSecScrubClip.Content = L.T("🧹 Scrub Clipboard Passwords", "🧹 លុប Password ក្នុង Clipboard");
         BtnSecRestorePt.Content = L.T("🛡️ Create Restore Point", "🛡️ បង្កើត Restore Point");
         BtnSecDefender.Content = L.T("🔍 Defender Quick Scan", "🔍 ស្កេនមេរោគរហ័ស");
         BtnSecFirewall.Content = L.T("🔥 Enable Firewall", "🔥 បើក Firewall ទាំងអស់");
         BtnSecHosts.Content = L.T("📄 Backup & Restore Hosts", "📄 Backup & ស្តារ Hosts ដើម");
         BtnOpenVault.Content = L.T("📂 Open ITS Backup Vault", "📂 បើកថត Backup Vault");
+        LblFileVerifierTitle.Text = L.T("🔬 Suspect File / Fake AI App Verifier (Digital Signature, SHA-256 & Download URL)", "🔬 ពិនិត្យឯកសារ ឬកម្មវិធី AI សង្ស័យ (ហត្ថលេខាឌីជីថល, SHA-256 & ប្រភពវេបសាយទាញយក)");
+        BtnBrowseSuspectFile.Content = L.T("📂 Browse...", "📂 ជ្រើសរើស File...");
+        BtnVerifySuspectFile.Content = L.T("🔍 Check File Safety", "🔍 ពិនិត្យសុវត្ថិភាព File");
+        BtnCopySuspectHash.Content = L.T("📋 Copy SHA-256", "📋 ចម្លង SHA-256");
+        LblCyberChecksTitle.Text = L.T("🧠 8-Vector Anti-Hack & Data-Theft Posture Audit", "🧠 លទ្ធផលត្រួតពិនិត្យសុវត្ថិភាពប្រឆាំងការ Hack និងការលួចទិន្នន័យ");
+        LblOutboundRadarTitle.Text = L.T("🌐 Live Outbound External Connections Radar", "🌐 រ៉ាដាតាមដានកម្មវិធីកំពុងភ្ជាប់ទៅអ៊ីនធឺណិតខាងក្រៅ");
+        LblBrowserExtTitle.Text = L.T("🧩 Browser Extensions Cookie / Session Audit", "🧩 ត្រួតពិនិត្យ Browser Extensions ដែលអាចអាន Cookies/គណនី");
         LblStartupTitle.Text = L.T("Startup Registry Inspector (Quarantine Backs Up To Vault)", "កម្មវិធីបើកពេលចូល Windows (Quarantine មាន Backup ទុកក្នុង Vault)");
 
         // Audit View
@@ -336,6 +383,10 @@ public partial class MainWindow : Window
         UpdatePoeCalculation();
         RenderLanDevices();
         RenderCctvDevices();
+        RenderResourceHogs();
+        RenderWifiCredentials();
+        if (_lastCyberReport != null) RenderCyberAudit(_lastCyberReport);
+        if (_lastFileInspection != null) RenderFileInspection(_lastFileInspection);
         if (_lastDesktopEnv != null) RenderDesktopEnvironment(_lastDesktopEnv);
         if (_lastSnapshot != null) RenderSnapshot(_lastSnapshot, _lastIssues);
     }
@@ -377,8 +428,13 @@ public partial class MainWindow : Window
 
         if (tag == "Software" && _installedAppsCache.Count == 0)
             await LoadInstalledAppsAsync();
-        if (tag == "Desktop" && _lastDesktopEnv == null)
-            await LoadDesktopEnvironmentAsync();
+        if (tag == "Desktop")
+        {
+            RefreshResourceHogs();
+            if (_lastDesktopEnv == null) await LoadDesktopEnvironmentAsync();
+        }
+        if (tag == "Security" && _lastCyberReport == null)
+            await RunCyberAuditUIAsync(silent: true);
     }
 
     private void SetBusy(bool busy, string statusText)
@@ -671,7 +727,18 @@ public partial class MainWindow : Window
             items = items.Where(a => a.Specialist == area);
         }
 
-        RepairsListControl.ItemsSource = items.Select(a => new RepairDisplayItem
+        if (!string.IsNullOrWhiteSpace(_repairSearchQuery))
+        {
+            string q = _repairSearchQuery.Trim();
+            items = items.Where(a =>
+                a.TitleEn.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.TitleKh.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.DescriptionEn.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.DescriptionKh.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.Id.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var list = items.Select(a => new RepairDisplayItem
         {
             Id = a.Id,
             Title = L.Current == AppLanguage.Kh ? a.TitleKh : a.TitleEn,
@@ -685,6 +752,320 @@ public partial class MainWindow : Window
                     : new SolidColorBrush(Color.FromRgb(5, 150, 105)),
             RunLabel = L.T("Run Safely", "ដំណើរការ")
         }).ToList();
+
+        TxtRepairsMatchCount.Text = L.T($"({list.Count}/{RepairEngine.Catalog.Count})", $"({list.Count}/{RepairEngine.Catalog.Count} មុខងារ)");
+        RepairsListControl.ItemsSource = list;
+    }
+
+    private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.K or Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            TxtGlobalSearch.Focus();
+            TxtGlobalSearch.SelectAll();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5)
+        {
+            e.Handled = true;
+            await RunAutoDiagnoseAsync();
+        }
+        else if (e.Key == Key.Escape && TxtGlobalSearch.IsKeyboardFocused && !string.IsNullOrEmpty(TxtGlobalSearch.Text))
+        {
+            TxtGlobalSearch.Clear();
+            e.Handled = true;
+        }
+    }
+
+    private void TxtGlobalSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        string q = TxtGlobalSearch.Text;
+        bool hasText = !string.IsNullOrEmpty(q);
+        TxtGlobalSearchHint.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
+        BtnClearGlobalSearch.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
+
+        _repairSearchQuery = q.Trim();
+        if (!string.IsNullOrWhiteSpace(_repairSearchQuery))
+        {
+            _repairCategoryFilter = "All";
+            if (NavRepairs.IsChecked != true)
+                NavRepairs.IsChecked = true;
+        }
+        PopulateRepairCatalog();
+    }
+
+    private void BtnClearGlobalSearch_Click(object sender, RoutedEventArgs e)
+    {
+        TxtGlobalSearch.Clear();
+        TxtGlobalSearch.Focus();
+    }
+
+    private async void BtnJumpCyber_Click(object sender, RoutedEventArgs e)
+    {
+        NavSecurity.IsChecked = true;
+        await RunCyberAuditUIAsync(silent: false);
+    }
+
+    private async void BtnJumpWifi_Click(object sender, RoutedEventArgs e)
+    {
+        NavDesktop.IsChecked = true;
+        await LoadWifiKeysUIAsync();
+    }
+
+    private void BtnJumpHogs_Click(object sender, RoutedEventArgs e)
+    {
+        NavDesktop.IsChecked = true;
+        RefreshResourceHogs();
+    }
+
+    private void BtnJumpSpeed_Click(object sender, RoutedEventArgs e)
+    {
+        NavNetwork.IsChecked = true;
+    }
+
+    private void BtnRefreshHogs_Click(object sender, RoutedEventArgs e) => RefreshResourceHogs();
+
+    private void RefreshResourceHogs()
+    {
+        _lastHogs = DesktopEngineerEngine.GetTopResourceHogs(10);
+        RenderResourceHogs();
+    }
+
+    private void RenderResourceHogs()
+    {
+        HogsListControl.ItemsSource = _lastHogs.Select(h => new
+        {
+            NamePid = $"{h.Name} ({h.Pid})",
+            MemText = $"{h.MemoryMb:N0} MB",
+            MemBrush = h.IsSuspiciousPath || h.MemoryMb >= 1200
+                ? new SolidColorBrush(Color.FromRgb(252, 165, 165))
+                : h.MemoryMb >= 500
+                    ? new SolidColorBrush(Color.FromRgb(252, 211, 77))
+                    : new SolidColorBrush(Color.FromRgb(34, 211, 238)),
+            RowBorder = h.IsSuspiciousPath
+                ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
+                : new SolidColorBrush(Colors.Transparent),
+            PathNote = h.IsSuspiciousPath
+                ? $"⚠ {L.T("Suspicious path", "ផ្លូវសង្ស័យ")}: {h.ExePath}"
+                : (h.ExePath == "-" ? $"CPU: {h.CpuSeconds}s" : h.ExePath)
+        }).ToList();
+    }
+
+    private async void BtnLoadWifi_Click(object sender, RoutedEventArgs e) => await LoadWifiKeysUIAsync();
+
+    private async Task LoadWifiKeysUIAsync()
+    {
+        TxtWifiHint.Text = L.T("Reading saved Wi-Fi profiles...", "កំពុងទាញយកបញ្ជី Wi-Fi ដែលធ្លាប់ភ្ជាប់...");
+        _lastWifi = await DesktopEngineerEngine.GetSavedWifiCredentialsAsync();
+        RenderWifiCredentials();
+    }
+
+    private void RenderWifiCredentials()
+    {
+        if (_lastWifi.Count == 0)
+        {
+            WifiListControl.ItemsSource = null;
+            return;
+        }
+
+        TxtWifiHint.Text = L.T($"Found {_lastWifi.Count} saved Wi-Fi network(s):", $"រកឃើញប្រវត្តិ Wi-Fi ចំនួន {_lastWifi.Count}៖");
+        string copyLbl = L.T("Copy", "ចម្លង");
+        WifiListControl.ItemsSource = _lastWifi.Select(w => new
+        {
+            w.Ssid,
+            Password = w.Password == "-" ? L.T("(Open / Enterprise)", "(គ្មានលេខកូដ / Enterprise)") : w.Password,
+            CopyLabel = copyLbl,
+            CopyPayload = w.Password == "-" ? w.Ssid : w.Password
+        }).ToList();
+    }
+
+    private async void BtnRunCyberScan_Click(object sender, RoutedEventArgs e) => await RunCyberAuditUIAsync(silent: false);
+
+    private async Task RunCyberAuditUIAsync(bool silent)
+    {
+        if (!silent && _isBusy) return;
+        if (!silent)
+            SetBusy(true, L.T("Running 8-vector AI-Era Cyber & Anti-Hack Audit...", "កំពុងស្កេនប្រព័ន្ធការពារ Anti-Hack សម័យ AI..."));
+
+        try
+        {
+            _lastCyberReport = await CyberSecurityEngine.RunCyberAuditAsync();
+            RenderCyberAudit(_lastCyberReport);
+            if (!silent)
+            {
+                AppendConsole($"[CYBER-AUDIT] Score={_lastCyberReport.CyberScore}/100 | Outbound={_lastCyberReport.ExternalConnections.Count} (Suspicious={_lastCyberReport.SuspiciousConnectionsCount}) | Extensions={_lastCyberReport.BrowserExtensions.Count}");
+                TxtBottomStatus.Text = L.T("Cyber & Anti-Hack audit complete.", "ស្កេនសុវត្ថិភាព Anti-Hack រួចរាល់!");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendConsole($"[CYBER-ERROR] {ex.Message}");
+        }
+        finally
+        {
+            if (!silent)
+            {
+                SetBusy(false, TxtBottomStatus.Text);
+                ProgressBanner.Visibility = Visibility.Collapsed;
+            }
+        }
+    }
+
+    private void RenderCyberAudit(CyberAuditReport rep)
+    {
+        TxtCyberScore.Text = rep.CyberScore.ToString();
+        TxtCyberScore.Foreground = rep.CyberScore >= 85
+            ? new SolidColorBrush(Color.FromRgb(16, 185, 129))
+            : rep.CyberScore >= 60
+                ? new SolidColorBrush(Color.FromRgb(245, 158, 11))
+                : new SolidColorBrush(Color.FromRgb(239, 68, 68));
+
+        TxtCyberVerdict.Text = rep.CyberScore >= 85
+            ? L.T("Strong cyber posture", "សុវត្ថិភាពរឹងមាំល្អ")
+            : rep.CyberScore >= 60
+                ? L.T("Hardening recommended", "គួរបើករបាំងការពារបន្ថែម")
+                : L.T("High risk — take action!", "ហានិភ័យខ្ពស់ ត្រូវការពារភ្លាម!");
+
+        TxtCyberConnCount.Text = rep.ExternalConnections.Count.ToString();
+        TxtCyberConnCount.Foreground = rep.SuspiciousConnectionsCount > 0
+            ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
+            : new SolidColorBrush(Color.FromRgb(34, 211, 238));
+        TxtCyberConnSub.Text = rep.SuspiciousConnectionsCount > 0
+            ? L.T($"⚠ {rep.SuspiciousConnectionsCount} suspicious!", $"⚠ សង្ស័យ {rep.SuspiciousConnectionsCount}!")
+            : L.T("No suspicious C2/script links", "គ្មានការភ្ជាប់លួចទិន្នន័យសង្ស័យ");
+
+        TxtCyberExtCount.Text = rep.BrowserExtensions.Count.ToString();
+        TxtCyberExtSub.Text = rep.HighRiskExtensionsCount > 0
+            ? L.T($"⚠ {rep.HighRiskExtensionsCount} broad cookie access", $"⚠ អាន Cookies បាន {rep.HighRiskExtensionsCount}")
+            : L.T("No high-risk extensions", "គ្មាន Extension ហានិភ័យខ្ពស់");
+
+        if (rep.ActiveRemoteTools.Count > 0)
+        {
+            TxtCyberRemoteStatus.Text = string.Join(", ", rep.ActiveRemoteTools);
+            TxtCyberRemoteStatus.Foreground = new SolidColorBrush(Color.FromRgb(252, 211, 77));
+            TxtCyberRemoteSub.Text = L.T("Verify authorized IT session", "សូមផ្ទៀងផ្ទាត់ថាជាការអនុញ្ញាតរបស់អ្នក");
+        }
+        else
+        {
+            TxtCyberRemoteStatus.Text = L.T("None Active", "គ្មានបើក");
+            TxtCyberRemoteStatus.Foreground = new SolidColorBrush(Color.FromRgb(110, 231, 183));
+            TxtCyberRemoteSub.Text = L.T("No AnyDesk / TeamViewer / RustDesk running", "គ្មានកម្មវិធីបញ្ជាពីចម្ងាយកំពុងលួចបើកទេ");
+        }
+
+        bool isAdmin = CommandRunner.IsAdministrator();
+        CyberChecksListControl.ItemsSource = rep.Checks.Select(c => new
+        {
+            BadgeText = L.SeverityLabel(c.Severity),
+            BadgeBrush = c.Severity switch
+            {
+                IssueSeverity.Critical => new SolidColorBrush(Color.FromRgb(220, 38, 38)),
+                IssueSeverity.Warning => new SolidColorBrush(Color.FromRgb(217, 119, 6)),
+                IssueSeverity.Ok => new SolidColorBrush(Color.FromRgb(5, 150, 105)),
+                _ => new SolidColorBrush(Color.FromRgb(37, 99, 235))
+            },
+            Title = L.Current == AppLanguage.Kh ? c.TitleKh : c.TitleEn,
+            Detail = L.Current == AppLanguage.Kh ? c.DetailKh : c.DetailEn,
+            FixActionId = c.FixActionId ?? "",
+            FixVis = string.IsNullOrWhiteSpace(c.FixActionId) ? Visibility.Collapsed : Visibility.Visible,
+            FixLabel = c.RequiresAdmin && !isAdmin
+                ? L.T("Harden (Admin)", "ការពារ (Admin)")
+                : L.T("Apply Shield", "អនុវត្តការពារ")
+        }).ToList();
+
+        CyberConnectionsListControl.ItemsSource = rep.ExternalConnections.Select(c => new
+        {
+            ProcText = $"{c.ProcessName} ({c.Pid})",
+            RemoteEndpoint = $"{c.RemoteAddress}:{c.RemotePort}",
+            c.ExePath,
+            StatusNote = c.IsSuspicious
+                ? $"⚠ {(L.Current == AppLanguage.Kh ? c.RiskReasonKh : c.RiskReasonEn)}"
+                : (c.ExePath == "-" ? L.T("Verified process", "ដំណើរការធម្មតា") : Path.GetFileName(c.ExePath)),
+            NoteBrush = c.IsSuspicious
+                ? new SolidColorBrush(Color.FromRgb(252, 165, 165))
+                : new SolidColorBrush(Color.FromRgb(148, 163, 184)),
+            RowBorder = c.IsSuspicious
+                ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
+                : new SolidColorBrush(Colors.Transparent)
+        }).ToList();
+
+        BrowserExtListControl.ItemsSource = rep.BrowserExtensions.Select(e => new
+        {
+            HeaderText = $"[{e.Browser}] {e.Name} v{e.Version}",
+            RiskTag = e.IsHighRisk ? L.T("⚠ REVIEW", "⚠ គួរពិនិត្យ") : L.T("OK", "ធម្មតា"),
+            RiskBrush = e.IsHighRisk
+                ? new SolidColorBrush(Color.FromRgb(252, 211, 77))
+                : new SolidColorBrush(Color.FromRgb(110, 231, 183)),
+            RowBorder = e.IsHighRisk
+                ? new SolidColorBrush(Color.FromRgb(217, 119, 6))
+                : new SolidColorBrush(Colors.Transparent),
+            PermsText = $"{(L.Current == AppLanguage.Kh ? e.RiskNoteKh : e.RiskNoteEn)} • {e.PermissionsSummary}"
+        }).ToList();
+    }
+
+    private async void BtnBrowseSuspectFile_Click(object sender, RoutedEventArgs e)
+    {
+        string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        OpenFileDialog dlg = new()
+        {
+            Title = L.T("Select Suspect File / Installer to Inspect (Read-Only)", "ជ្រើសរើសឯកសារសង្ស័យដើម្បីពិនិត្យសុវត្ថិភាព (មិនបើកដំណើរការទេ)"),
+            InitialDirectory = Directory.Exists(downloads) ? downloads : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            Filter = "All Files (*.*)|*.*|Executables & Scripts (*.exe;*.msi;*.bat;*.ps1;*.scr;*.lnk)|*.exe;*.msi;*.bat;*.ps1;*.scr;*.lnk"
+        };
+        if (dlg.ShowDialog(this) == true)
+        {
+            TxtSuspectFilePath.Text = dlg.FileName;
+            await InspectFileAndRenderAsync(dlg.FileName);
+        }
+    }
+
+    private async void BtnVerifySuspectFile_Click(object sender, RoutedEventArgs e)
+    {
+        string path = TxtSuspectFilePath.Text.Trim();
+        if (string.IsNullOrWhiteSpace(path)) return;
+        await InspectFileAndRenderAsync(path);
+    }
+
+    private async Task InspectFileAndRenderAsync(string path)
+    {
+        TxtBottomStatus.Text = L.T("Inspecting file signature, SHA-256 & origin...", "កំពុងពិនិត្យហត្ថលេខាឌីជីថល និង SHA-256...");
+        _lastFileInspection = await CyberSecurityEngine.InspectSuspectFileAsync(path);
+        RenderFileInspection(_lastFileInspection);
+        if (_lastFileInspection.Exists)
+            AppendConsole($"[FILE-VERIFY] {_lastFileInspection.FileName} | Sig={_lastFileInspection.SignatureStatus} | SHA256={_lastFileInspection.Sha256}");
+    }
+
+    private void RenderFileInspection(FileInspectionResult res)
+    {
+        BorderFileVerdict.Visibility = Visibility.Visible;
+        if (!res.Exists)
+        {
+            TxtFileVerdictHeader.Foreground = new SolidColorBrush(Color.FromRgb(252, 165, 165));
+            TxtFileVerdictHeader.Text = L.Current == AppLanguage.Kh ? res.VerdictKh : res.VerdictEn;
+            TxtFileVerdictMeta.Text = res.FilePath;
+            return;
+        }
+
+        TxtFileVerdictHeader.Foreground = res.HasDoubleExtensionTrap
+            ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
+            : res.IsTrustedSignature
+                ? new SolidColorBrush(Color.FromRgb(110, 231, 183))
+                : new SolidColorBrush(Color.FromRgb(252, 211, 77));
+
+        TxtFileVerdictHeader.Text = L.Current == AppLanguage.Kh ? res.VerdictKh : res.VerdictEn;
+        TxtFileVerdictMeta.Text =
+            $"File      : {res.FileName} ({res.SizeMb} MB)\n" +
+            $"SHA-256   : {res.Sha256}\n" +
+            $"Signature : {res.SignatureStatus}  |  Signer: {res.SignerSubject}\n" +
+            $"Origin URL: {res.OriginUrl}";
+    }
+
+    private void BtnCopySuspectHash_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastFileInspection is { Exists: true })
+        {
+            SetClipboardTextSafe(_lastFileInspection.Sha256);
+            TxtBottomStatus.Text = L.T($"Copied SHA-256: {_lastFileInspection.Sha256}", $"បានចម្លង SHA-256៖ {_lastFileInspection.Sha256}");
+        }
     }
 
     private void BtnFilterRepairs_Click(object sender, RoutedEventArgs e)
@@ -812,6 +1193,7 @@ public partial class MainWindow : Window
             {
                 SetBusy(false, summary);
                 await RunAutoDiagnoseAsync();
+                await RunCyberAuditUIAsync(silent: true);
             }
         }
         finally

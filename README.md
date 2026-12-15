@@ -1,45 +1,46 @@
-# ITS PRO — Smart IT Support, Network & CCTV Engineering Suite
+# ITS PRO v4.0 — Cyber Defense, Smart IT Support, Network & CCTV Suite
 
 <p align="left">
   <img src="src/ITS/Assets/its_256.png" width="84" alt="ITS Logo"/>
 </p>
 
-**ITS PRO (`ITS.exe`)** គឺជាឈុតកម្មវិធី Portable IT Support គ្រប់ជំនាញសម្រាប់ការងារជាក់ស្ដែងប្រចាំថ្ងៃ (មិនចាំបាច់ Install មិនបាច់ដំឡើង .NET បន្ថែម) ដែលរចនាឡើងជាភាសា **ខ្មែរ / English** ជាមួយប្រព័ន្ធការពារឯកសារសំខាន់ៗ **Zero-Data-Loss (`SafetyGuard`)**។
+**ITS PRO v4.0 (`ITS.exe`)** គឺជាឈុតកម្មវិធី Portable IT Support & Cyber Anti-Hack គ្រប់ជំនាញសម្រាប់ការងារប្រចាំថ្ងៃ (មិនចាំបាច់ Install មិនក្លាយជា App ជាប់ម៉ាស៊ីនអតិថិជន) រចនាជាភាសា **ខ្មែរ / English** ជាមួយប្រអប់ស្វែងរករហ័ស **`Ctrl + K`** និងប្រព័ន្ធការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
 
 ---
 
-## ⚡ ដំណើរការតាម `CMD` ១ បន្ទាត់ពី GitHub Releases (មិនបាច់ផ្ញើ File តាម Chat)
+## ⚡ ដំណើរការលើម៉ាស៊ីនអតិថិជនតាម Command ខ្លី (Auto SHA-256 Verify + Auto-Clean)
 
-បើក `CMD` ឬ `Win + R` លើម៉ាស៊ីនអតិថិជន រួចវាយពាក្យបញ្ជាខាងក្រោម៖
-
+### ១. Command ខ្លីងាយចាំបំផុត (តាម GitHub Pages `khi-visal.github.io/ITS/go`)
+បើក `CMD` ឬ `Win + R` រួចវាយ៖
 ```cmd
-curl -fL "https://github.com/khi-Visal/ITS/releases/latest/download/ITS.exe" -o "%TEMP%\ITS.exe" && start "" "%TEMP%\ITS.exe"
+powershell irm https://khi-visal.github.io/ITS/go | iex
 ```
+*(ផ្ទៀងផ្ទាត់ SHA-256 Hash ដោយស្វ័យប្រវត្តិមុនបើក និងលុប File បណ្តោះអាសន្នចេញពី `%TEMP%` ស្វ័យប្រវត្តិពេលបិទកម្មវិធី!)*
 
-**ផ្ទៀងផ្ទាត់ SHA-256 Hash មុនបើក (សម្រាប់តម្លាភាពខ្ពស់)**៖
+> **បើមិនទាន់បើក GitHub Pages**៖ ចូល GitHub Repo **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `/docs` → Save** (ធ្វើតែ ១ ដងគត់ ប្រើឥតគិតថ្លៃជារៀងរហូត និងទទួលបានវេបសាយ Portal ស្អាតនៅ `https://khi-visal.github.io/ITS/`)។
+
+### ២. Command `CMD` សុទ្ធពី GitHub Releases (ប្រើរួច លុបចេញពី `%TEMP%` ស្វ័យប្រវត្តិពេលបិទ App)
 ```cmd
-curl -fL "https://github.com/khi-Visal/ITS/releases/latest/download/ITS.exe" -o "%TEMP%\ITS.exe" && certutil -hashfile "%TEMP%\ITS.exe" SHA256 && start "" "%TEMP%\ITS.exe"
+curl -fLo "%TEMP%\i.exe" https://github.com/khi-Visal/ITS/releases/latest/download/ITS.exe && (start /wait "" "%TEMP%\i.exe" & del /f /q "%TEMP%\i.exe" 2>nul)
 ```
 
 ---
 
-## 🛠️ មុខងារទាំង ៦ ជំនាញស្នូល
+## 🛡️ អ្វីដែលថ្មី និងខ្លាំងពិសេសក្នុង ITS PRO v4.0 (Cyber & Workplace Edition)
 
-1. **🩺⚡ IT Support Specialist / IT Technician (`Auto-Diagnose` + `32 Quick Repairs`)**
-   - ស្កេនរកបញ្ហាស្វ័យប្រវត្តិ (Read-Only) និងតាមដាន CPU %, RAM %, Uptime, Network Latency **Real-Time (`● LIVE`)** រៀងរាល់ ១.៥ វិនាទី។
-   - មុខងារជួសជុលរហ័ស ៣២ មុខងារ (`Temp + Prefetch`, `Flush DNS`, `Disable Proxy`, `Restart Explorer / Icon Cache`, `Audio / Bluetooth / Search`, `Sync Time`, `SFC / DISM`) ដោយមិនបិទកម្មវិធី។
-2. **🖥️ Desktop Support Engineer**
-   - ពិនិត្យ Domain / Workgroup / Entra ID (`dsregcmd`), Local Administrators, Mapped Drives, Installed Printers។
-   - សម្អាត `Teams Cache`, `Outlook RoamCache` (ការពារ `.OST/.PST`), `gpupdate /force`, `Print Spooler`, `Serial Number / BIOS / License / BitLocker`, `CHKDSK C: /scan`, `Cleanmgr`, និង **BSOD Crash Analyzer**។
-3. **🌐 Network Administrator**
-   - **Steady-State Speed & ISP Test** (Download/Upload Mbps, Ping/Jitter, Public IP, ISP)។
-   - **LAN / ARP Scanner (`/24`)** (IP, Hostname, MAC, OUI Vendor), **Traceroute**, **DNS Lookup (`A/MX/NS/TXT/CNAME/PTR`)**, **Port Scanner**, **Route Table**, និងតារាង **Listening TCP Ports (Process + PID)**។
-4. **📦 Software & Tools**
-   - បញ្ជីកម្មវិធីដំឡើងលើម៉ាស៊ីន + Search + Export CSV, **Windows Services Inspector**, **Winget Outdated Apps**, និងផ្លូវកាត់បើកឧបករណ៍ Windows (`devmgmt`, `diskmgmt`, `services.msc`, `eventvwr`, `mstsc`, `resmon`)។
-5. **📘 Network Basic**
-   - ម៉ាស៊ីនគណនា **IPv4 Subnet / CIDR**, ស្តង់ដារពណ៌ខ្សែ **RJ45 T568B vs T568A**, **OSI 7-Layer**, និង **CLI Commands Cheat-Sheet**។
-6. **📹 CCTV & IP Camera Specialist**
-   - ស្កេនរក IP Camera & NVR ក្នុង LAN (`554`, `8000`, `37777`, `3702`, `34567` + MAC OUI), **RTSP OPTIONS Probe** & URL Generator (`Hikvision`, `Dahua`, `Uniview`, `Tapo`, `Reolink`, `Axis`), គណនា **HDD Storage (TB)** និង **PoE Switch Budget (W)**។
+1. **🔍 Global Quick Finder (`Ctrl + K` / `F5`)**
+   - វាយពាក្យគន្លឹះជាខ្មែរ ឬអង់គ្លេស (ឧ. `printer`, `ព្រីន`, `wifi`, `hack`, `usb`, `onedrive`, `teams`, `dns`) លើក្បាលកម្មវិធី ដើម្បីរកឃើញមុខងារជួសជុលភ្លាមក្នុង ១ វិនាទី។
+2. **🛡️ AI-Era Cyber & Anti-Hack Shield (`CyberSecurityEngine`)**
+   - **Live Outbound Connection Radar**: ចាប់កម្មវិធី ឬ Script បង្កប់ (`powershell`, `cmd`, `mshta`, ឬ `.exe` ក្នុង `Temp`/`Downloads`) ដែលកំពុងលួចបញ្ជូនទិន្នន័យទៅ Server ខាងក្រៅ។
+   - **Suspect File / Fake AI Installer Verifier**: ពិនិត្យ **Digital Signature (Authenticode)**, **SHA-256 Hash**, មេរោគបន្លំកន្ទុយពីរជាន់ (`.pdf.exe`) និង **ប្រភពវេបសាយដែលបាន Download (`Zone.Identifier`)** ដោយមិនបើកដំណើរការ File។
+   - **Browser Extension Session-Stealer Audit**: ស្កេន Extensions ក្នុង `Chrome`, `Edge`, `Brave` ដែលមានសិទ្ធិអាន Cookies/គណនីគ្រប់វេបសាយ។
+   - **1-Click AI Anti-Hack Hardening**: បើកទប់ស្កាត់កម្មវិធីក្លែងក្លាយ (Defender PUA), បិទមេរោគឆ្លងតាម USB AutoRun, បង្ហាញកន្ទុយ File `.exe` ពិត, បិទ `RemoteRegistry` និងសម្អាត Password/OTP ដែលសល់ក្នុង Clipboard។
+3. **🏢 Workplace Daily Lifesavers (43 Guarded Repairs + Live Inspectors)**
+   - **មើលលេខសម្ងាត់ Wi-Fi ចាស់ៗ (`Saved Wi-Fi Passwords`)** + ចម្លង ១ ចុច។
+   - **រកមូលហេតុម៉ាស៊ីនគាំងយឺត (`Top Memory & CPU Hogs`)** + ចាប់កម្មវិធីរត់ចេញពីផ្លូវសង្ស័យ។
+   - ជួសជុល **Printer Share Error `0x0000011b` / `0x00000709`**, **បើក LAN File/Printer Sharing**, **ផ្តាច់ SMB Login ចាស់ (`net use`)**, **Reset OneDrive គាំង**, **កែ Copy/Paste & RDP Clipboard**, **ដោះសោ USB Write-Protected**, **សម្អាត Cache Web Chrome/Edge ដោយរក្សាទុក Login/Password**, និង **បិទ Fast Startup**។
+4. **🌐📹 Network Admin, Software, Network Basic & CCTV Specialist**
+   - Steady-State Speed Test, LAN `/24` ARP+Vendor Scanner, Traceroute, DNS Lookup, TCP Port Scanner, Listening Ports (`GetExtendedTcpTable`), Subnet CIDR Calculator, RJ45 T568B/A, CCTV Discovery (`554/8000/37777/3702`), RTSP Probe & HDD/PoE Calculators។
 
 ---
 
@@ -49,31 +50,10 @@ curl -fL "https://github.com/khi-Visal/ITS/releases/latest/download/ITS.exe" -o 
 
 ---
 
-## 🤖 របៀបប្រើ GitHub Free ដើម្បី Build & Release ស្វ័យប្រវត្តិ
-
-1. បង្កើត Public Repository ថ្មីមួយនៅលើ **GitHub** (ឥតគិតថ្លៃ)។
-2. Push កូដទាំងអស់ឡើង GitHub (`main` branch)៖
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit: ITS PRO v3.0"
-   git branch -M main
-   git remote add origin https://github.com/khi-Visal/ITS.git
-   git push -u origin main
-   ```
-3. បង្កើត Release ដំបូងដោយស្វ័យប្រវត្តិ (Push Tag `v3.0.0`)៖
-   ```bash
-   git tag v3.0.0
-   git push origin v3.0.0
-   ```
-   GitHub Actions (`.github/workflows/release.yml`) នឹង Run តេស្ត Compile `ITS.exe` (`win-x64` standalone), បង្កើត `ITS.exe.sha256`, ហើយ Upload ចូល **GitHub Releases** ដោយស្វ័យប្រវត្តិ (ព្រមទាំងភ្ជាប់ `docs/ITS_User_Guide.pdf`)!
-
----
-
 ## 💻 Build & Test ដោយខ្លួនឯង (Local Development)
 
 ```powershell
-# Run verification checks
+# Run full verification suite (SafetyGuard, 43 Repairs, CyberEngine, Diagnostics, Network, CCTV)
 dotnet run --project tests\ITS.Verify\ITS.Verify.csproj
 
 # Publish standalone single-file ITS.exe

@@ -283,3 +283,85 @@ public sealed class AuditEntry
     public required string Details { get; init; }
     public string BackupPath { get; init; } = "-";
 }
+
+public sealed class WifiCredentialInfo
+{
+    public required string Ssid { get; init; }
+    public string Security { get; init; } = "WPA2/WPA3";
+    public string Password { get; init; } = "-";
+}
+
+public sealed class ProcessHogInfo
+{
+    public required string Name { get; init; }
+    public int Pid { get; init; }
+    public double MemoryMb { get; init; }
+    public double CpuSeconds { get; init; }
+    public string ExePath { get; init; } = "-";
+    public bool IsSuspiciousPath { get; init; }
+}
+
+public sealed class ExternalConnectionInfo
+{
+    public required string ProcessName { get; init; }
+    public int Pid { get; init; }
+    public string LocalEndpoint { get; init; } = "-";
+    public required string RemoteAddress { get; init; }
+    public int RemotePort { get; init; }
+    public string ExePath { get; init; } = "-";
+    public bool IsSuspicious { get; init; }
+    public string RiskReasonEn { get; init; } = "";
+    public string RiskReasonKh { get; init; } = "";
+}
+
+public sealed class BrowserExtensionRiskInfo
+{
+    public required string Browser { get; init; }
+    public required string ExtensionId { get; init; }
+    public required string Name { get; init; }
+    public string Version { get; init; } = "-";
+    public string PermissionsSummary { get; init; } = "-";
+    public bool IsHighRisk { get; init; }
+    public string RiskNoteEn { get; init; } = "";
+    public string RiskNoteKh { get; init; } = "";
+}
+
+public sealed class CyberPostureCheck
+{
+    public required string Id { get; init; }
+    public required string TitleEn { get; init; }
+    public required string TitleKh { get; init; }
+    public required string DetailEn { get; init; }
+    public required string DetailKh { get; init; }
+    public IssueSeverity Severity { get; init; }
+    public string? FixActionId { get; init; }
+    public bool RequiresAdmin { get; init; }
+}
+
+public sealed class CyberAuditReport
+{
+    public int CyberScore { get; set; } = 100;
+    public int SuspiciousConnectionsCount { get; set; }
+    public int HighRiskExtensionsCount { get; set; }
+    public List<string> ActiveRemoteTools { get; set; } = [];
+    public List<CyberPostureCheck> Checks { get; set; } = [];
+    public List<ExternalConnectionInfo> ExternalConnections { get; set; } = [];
+    public List<BrowserExtensionRiskInfo> BrowserExtensions { get; set; } = [];
+    public DateTime CapturedAt { get; set; } = DateTime.Now;
+}
+
+public sealed class FileInspectionResult
+{
+    public bool Exists { get; init; }
+    public string FilePath { get; init; } = "";
+    public string FileName { get; init; } = "";
+    public double SizeMb { get; init; }
+    public string Sha256 { get; init; } = "-";
+    public string SignatureStatus { get; init; } = "Unknown";
+    public string SignerSubject { get; init; } = "-";
+    public string OriginUrl { get; init; } = "-";
+    public bool HasDoubleExtensionTrap { get; init; }
+    public bool IsTrustedSignature { get; init; }
+    public string VerdictEn { get; init; } = "";
+    public string VerdictKh { get; init; } = "";
+}

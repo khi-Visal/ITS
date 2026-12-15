@@ -1,0 +1,894 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+
+namespace ITS.Core;
+
+/// <summary>
+/// AI-Era Cyber Defense & Anti-Hack Audit Engine (100% Read-Only).
+/// Detects active infostealer/C2 outbound connections, double-extension phishing traps,
+/// high-risk browser extensions, rogue PAC/DNS/Hosts hijacks, unattended remote control tools,
+/// persistence backdoors, and verifies suspect file Authenticode signatures + SHA-256 + Download Origin.
+/// </summary>
+public static class CyberSecurityEngine
+{
+    [DllImport("iphlpapi.dll", SetLastError = true)]
+    private static extern uint GetExtendedTcpTable(
+        nint pTcpTable,
+        ref int pdwSize,
+        [MarshalAs(UnmanagedType.Bool)] bool bOrder,
+        int ulAf,
+        int tableClass,
+        uint reserved);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MIB_TCPROW_OWNER_PID
+    {
+        public uint dwState;
+        public uint dwLocalAddr;
+        public uint dwLocalPort;
+        public uint dwRemoteAddr;
+        public uint dwRemotePort;
+        public uint dwOwningPid;
+    }
+
+    private static readonly HashSet<string> LolBinProcessNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "powershell", "pwsh", "cmd", "wscript", "cscript", "mshta",
+        "rundll32", "regsvr32", "certutil", "bitsadmin", "wmic", "hh"
+    };
+
+    private static readonly HashSet<int> SuspiciousC2Ports =
+    [
+        1337, 3333, 4444, 4445, 5555, 6666, 6667, 7777, 9001, 14444
+    ];
+
+    private static readonly HashSet<string> TrustedPublicDns = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "1.1.1.1", "1.0.0.1", "1.1.1.2", "1.0.0.2",
+        "8.8.8.8", "8.8.4.4",
+        "9.9.9.9", "149.112.112.112",
+        "208.67.222.222", "208.67.220.220",
+        "168.63.129.16" // Azure platform DNS
+    };
+
+    private static readonly (string ProcPrefix, string DisplayName)[] KnownRemoteTools =
+    [
+        ("AnyDesk", "AnyDesk Remote Control"),
+        ("TeamViewer", "TeamViewer Remote"),
+        ("rustdesk", "RustDesk Remote"),
+        ("ScreenConnect", "ConnectWise ScreenConnect"),
+        ("UltraViewer", "UltraViewer Remote"),
+        ("tvnserver", "TightVNC Server"),
+        ("winvnc", "VNC Server"),
+        ("sshd", "OpenSSH Server"),
+        ("Supremo", "Supremo Remote")
+    ];
+
+    public static async Task<CyberAuditReport> RunCyberAuditAsync(CancellationToken ct = default)
+    {
+        CyberAuditReport report = new();
+
+        Task<List<ExternalConnectionInfo>> connTask = Task.Run(GetActiveExternalConnections, ct);
+        Task<List<BrowserExtensionRiskInfo>> extTask = Task.Run(ScanBrowserExtensions, ct);
+        Task<(bool PuaOn, bool RealTimeOn, bool RemoteRegRunning, List<string> SuspiciousTasks)> psSecTask = QuerySystemHardeningAndTasksAsync(ct);
+
+        await Task.WhenAll(connTask, extTask, psSecTask);
+
+        report.ExternalConnections = await connTask;
+        report.BrowserExtensions = await extTask;
+        var (puaOn, realTimeOn, remoteRegRunning, suspiciousTasks) = await psSecTask;
+
+        report.SuspiciousConnectionsCount = report.ExternalConnections.Count(c => c.IsSuspicious);
+        report.HighRiskExtensionsCount = report.BrowserExtensions.Count(e => e.IsHighRisk);
+        report.ActiveRemoteTools = DetectActiveRemoteAccessTools();
+
+        // 1. Outbound Connection Threat Check
+        if (report.SuspiciousConnectionsCount > 0)
+        {
+            var sample = report.ExternalConnections.First(c => c.IsSuspicious);
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-c2-conn",
+                Severity = IssueSeverity.Critical,
+                TitleEn = $"{report.SuspiciousConnectionsCount} Suspicious Outbound Connection(s) Active!",
+                TitleKh = $"ប្រកាសអាសន្ន៖ រកឃើញការភ្ជាប់ចេញក្រៅគួរឱ្យសង្ស័យចំនួន {report.SuspiciousConnectionsCount}!",
+                DetailEn = $"Process '{sample.ProcessName}' (PID {sample.Pid}) is connected to {sample.RemoteAddress}:{sample.RemotePort} ({sample.RiskReasonEn}).",
+                DetailKh = $"កម្មវិធី '{sample.ProcessName}' (PID {sample.Pid}) កំពុងភ្ជាប់ទៅ {sample.RemoteAddress}:{sample.RemotePort} ({sample.RiskReasonKh})។",
+                FixActionId = "defender-quick-scan"
+            });
+        }
+        else
+        {
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-c2-clean",
+                Severity = IssueSeverity.Ok,
+                TitleEn = $"Outbound Network Radar Clean ({report.ExternalConnections.Count} active internet connection(s))",
+                TitleKh = $"រ៉ាដាតាមដានការភ្ជាប់ចេញក្រៅមានសុវត្ថិភាព (កំពុងភ្ជាប់ {report.ExternalConnections.Count})",
+                DetailEn = "No PowerShell/script LOLBins or Temp-folder executables were seen talking to external servers.",
+                DetailKh = "ពុំមាន Script បង្កប់ (PowerShell/CMD/MSHTA) ឬមេរោគក្នុងថត Temp កំពុងលួចបញ្ជូនទិន្នន័យចេញក្រៅឡើយ។"
+            });
+        }
+
+        // 2. Double-Extension Phishing Trap (HideFileExt)
+        bool extensionsHidden = IsFileExtensionHidden();
+        if (extensionsHidden)
+        {
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-hide-ext",
+                Severity = IssueSeverity.Warning,
+                TitleEn = "Hidden File Extensions Enable Fake AI / PDF Phishing (.pdf.exe)",
+                TitleKh = "Windows កំពុងលាក់កន្ទុយ File (.exe) ដែលងាយចាញ់បោកមេរោគបន្លំជា PDF/រូបភាព",
+                DetailEn = "Attackers disguise infostealers as 'Invoice_AI.pdf.exe'. Showing file extensions exposes fake files immediately.",
+                DetailKh = "ហេកឃ័រសម័យ AI ច្រើនផ្ញើមេរោគឈ្មោះ 'ឯកសារ.pdf.exe' តាម Telegram/Chat។ គួរបើកបង្ហាញកន្ទុយ File ដើម្បីមើលឃើញច្បាស់។",
+                FixActionId = "show-file-extensions",
+                RequiresAdmin = false
+            });
+        }
+        else
+        {
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-show-ext-ok",
+                Severity = IssueSeverity.Ok,
+                TitleEn = "File Extensions Visible (Protected Against .pdf.exe Disguises)",
+                TitleKh = "បានបើកបង្ហាញកន្ទុយឯកសារ (.exe/.scr) ការពារការបន្លំឯកសារក្លែងក្លាយ",
+                DetailEn = "Explorer displays real file extensions clearly.",
+                DetailKh = "Windows បង្ហាញប្រភេទកន្ទុយ File ពិតប្រាកដច្បាស់លាស់។"
+            });
+        }
+
+        // 3. Rogue Proxy / PAC Script Hijack Check
+        var (hasRoguePac, pacDetail) = CheckProxyAndPacHijack();
+        if (hasRoguePac)
+        {
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-pac-proxy",
+                Severity = IssueSeverity.Warning,
+                TitleEn = $"System Proxy / AutoConfig Script Active ({pacDetail})",
+                TitleKh = $"ប្រព័ន្ធកំពុងបើក Proxy / PAC Script ({pacDetail})",
+                DetailEn = "Malware and adware often hijack browser traffic via proxy or AutoConfigURL PAC scripts.",
+                DetailKh = "មេរោគលួចទិន្នន័យ ឬ VPN ចាស់ៗអាចបង្វែរចរាចរណ៍ Browser តាមរយៈ Proxy ឬ AutoConfigURL។",
+                FixActionId = "disable-proxy",
+                RequiresAdmin = false
+            });
+        }
+
+        // 4. DNS Hijack Check
+        var untrustedDns = GetUnusualPublicDnsServers();
+        if (untrustedDns.Count > 0)
+        {
+            string dnsList = string.Join(", ", untrustedDns);
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-dns-review",
+                Severity = IssueSeverity.Info,
+                TitleEn = $"Custom ISP / Non-Standard Public DNS Configured ({dnsList})",
+                TitleKh = $"កំពុងប្រើ DNS ក្រៅពីស្តង់ដារ Cloudflare/Google ({dnsList})",
+                DetailEn = "Verify these DNS IPv4 addresses belong to your ISP or company Active Directory server.",
+                DetailKh = "សូមផ្ទៀងផ្ទាត់ថា DNS នេះជារបស់ក្រុមហ៊ុន ISP ឬ Domain Server របស់ស្ថាប័នអ្នកពិតប្រាកដ។",
+                FixActionId = "flush-dns"
+            });
+        }
+
+        // 5. Hosts File Phishing / Security Block Check
+        var hijackedHosts = CheckSuspiciousHostsRedirects();
+        if (hijackedHosts.Count > 0)
+        {
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-hosts-hijack",
+                Severity = IssueSeverity.Critical,
+                TitleEn = $"Hosts File Redirects Sensitive Domains ({hijackedHosts.Count} line(s))",
+                TitleKh = $"ឯកសារ Hosts មានការបង្វែរវេបសាយសំខាន់ៗ ({hijackedHosts.Count} បន្ទាត់)!",
+                DetailEn = "Suspicious entries: " + string.Join(" | ", hijackedHosts.Take(3)),
+                DetailKh = "រកឃើញបន្ទាត់គួរឱ្យសង្ស័យ៖ " + string.Join(" | ", hijackedHosts.Take(3)),
+                FixActionId = "restore-hosts",
+                RequiresAdmin = true
+            });
+        }
+
+        // 6. Browser Extension Session-Stealer Audit
+        if (report.HighRiskExtensionsCount > 0)
+        {
+            var topExt = report.BrowserExtensions.First(e => e.IsHighRisk);
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-ext-risk",
+                Severity = IssueSeverity.Warning,
+                TitleEn = $"{report.HighRiskExtensionsCount} Browser Extension(s) Hold Broad Cookie / All-Site Permissions",
+                TitleKh = $"រកឃើញ Browser Extension ចំនួន {report.HighRiskExtensionsCount} មានសិទ្ធិអាន Cookies / គ្រប់វេបសាយ",
+                DetailEn = $"Review '{topExt.Name}' ({topExt.Browser}) — remove any unfamiliar AI/VPN/Downloader extensions to prevent session token theft.",
+                DetailKh = $"សូមពិនិត្យ '{topExt.Name}' ({topExt.Browser}) — គួរលុប Extension ប្លែកៗ (ដូចជា Fake AI/Downloader) ដើម្បីការពារការលួចគណនី Facebook/Gmail។"
+            });
+        }
+
+        // 7. Unattended Remote Access Audit
+        if (report.ActiveRemoteTools.Count > 0)
+        {
+            string tools = string.Join(", ", report.ActiveRemoteTools);
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-remote-active",
+                Severity = IssueSeverity.Info,
+                TitleEn = $"Active Remote Access Software Detected: {tools}",
+                TitleKh = $"កំពុងមានកម្មវិធីបញ្ជាពីចម្ងាយបើកដំណើរការ៖ {tools}",
+                DetailEn = "Confirm only authorized IT Support owns these remote tools (scammers often leave AnyDesk/RustDesk unattended access).",
+                DetailKh = "សូមបញ្ជាក់ថាកម្មវិធី Remote នេះជាការអនុញ្ញាតរបស់ IT ក្រុមហ៊ុន (ជនឆបោកច្រើនលួចដាក់ Unattended Password ទុកចូលម៉ាស៊ីន)។"
+            });
+        }
+
+        // 8. Defender PUA / AutoPlay / Persistence Hardening
+        bool autoplayDisabled = IsAutoPlayDisabled();
+        if (!realTimeOn || !puaOn || !autoplayDisabled || remoteRegRunning)
+        {
+            List<string> gaps = [];
+            if (!realTimeOn) gaps.Add("Defender Real-Time OFF");
+            if (!puaOn) gaps.Add("PUA Adware/Fake-App Block OFF");
+            if (!autoplayDisabled) gaps.Add("USB AutoPlay ON");
+            if (remoteRegRunning) gaps.Add("RemoteRegistry Running");
+
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-hardening-gap",
+                Severity = !realTimeOn ? IssueSeverity.Critical : IssueSeverity.Warning,
+                TitleEn = $"AI-Era Anti-Hack Hardening Recommended ({string.Join(", ", gaps)})",
+                TitleKh = $"គួរបើករបាំងការពារប្រឆាំងមេរោគ & ការ Hack បន្ថែម ({string.Join(", ", gaps)})",
+                DetailEn = "1-click Cyber Hardening enables Defender PUA protection, blocks USB AutoRun malware, and disables Remote Registry.",
+                DetailKh = "ចុចប៊ូតុងការពារ ១ ដង ដើម្បីបើកការទប់ស្កាត់កម្មវិធីក្លែងក្លាយ (PUA) បិទមេរោគឆ្លងតាម USB AutoPlay និងបិទ Remote Registry។",
+                FixActionId = "harden-ai-anti-hack",
+                RequiresAdmin = true
+            });
+        }
+        else
+        {
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-hardening-ok",
+                Severity = IssueSeverity.Ok,
+                TitleEn = "Anti-Hack Hardening Active (Defender + PUA Block + USB AutoPlay Blocked)",
+                TitleKh = "របាំងការពារ Anti-Hack សំខាន់ៗត្រូវបានបើករួចរាល់ (Defender + PUA + បិទ USB AutoPlay)",
+                DetailEn = "Core Windows anti-malware, PUA protection, and USB AutoRun protections are active.",
+                DetailKh = "ប្រព័ន្ធការពារមេរោគ កម្មវិធីបន្លំ និងការឆ្លងមេរោគតាម USB កំពុងដំណើរការល្អ។"
+            });
+        }
+
+        // 9. Startup Folder & Scheduled Task Persistence
+        var startupFiles = ScanStartupFolderFiles();
+        if (startupFiles.Count > 0 || suspiciousTasks.Count > 0)
+        {
+            string combined = string.Join("; ", startupFiles.Concat(suspiciousTasks).Take(4));
+            bool isHigh = suspiciousTasks.Count > 0 || startupFiles.Any(f => f.EndsWith(".vbs", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".js", StringComparison.OrdinalIgnoreCase));
+            report.Checks.Add(new CyberPostureCheck
+            {
+                Id = "cyber-persistence",
+                Severity = isHigh ? IssueSeverity.Warning : IssueSeverity.Info,
+                TitleEn = $"Startup Folder / Task Persistence Items Found ({startupFiles.Count + suspiciousTasks.Count})",
+                TitleKh = $"រកឃើញកម្មវិធីក្នុង Startup Folder / Scheduled Tasks ({startupFiles.Count + suspiciousTasks.Count})",
+                DetailEn = combined,
+                DetailKh = combined
+            });
+        }
+
+        int score = 100;
+        foreach (var c in report.Checks)
+        {
+            score -= c.Severity switch
+            {
+                IssueSeverity.Critical => 25,
+                IssueSeverity.Warning => 9,
+                IssueSeverity.Info => 2,
+                _ => 0
+            };
+        }
+        report.CyberScore = Math.Clamp(score, 10, 100);
+        report.CapturedAt = DateTime.Now;
+        return report;
+    }
+
+    public static List<ExternalConnectionInfo> GetActiveExternalConnections()
+    {
+        List<ExternalConnectionInfo> list = [];
+        const int AfInet = 2;
+        const int TcpTableOwnerPidConnections = 4;
+        const uint StateSynSent = 3;
+        const uint StateSynRcvd = 4;
+        const uint StateEstab = 5;
+
+        Dictionary<int, (string Name, string Path)> procMap = new()
+        {
+            [0] = ("Idle", "-"),
+            [4] = ("System", "NT Kernel & System")
+        };
+
+        foreach (Process p in Process.GetProcesses())
+        {
+            try
+            {
+                string name = p.ProcessName;
+                string path = "-";
+                try { path = p.MainModule?.FileName ?? "-"; } catch { }
+                procMap[p.Id] = (name, path);
+            }
+            catch { }
+            finally { p.Dispose(); }
+        }
+
+        int size = 0;
+        _ = GetExtendedTcpTable(nint.Zero, ref size, true, AfInet, TcpTableOwnerPidConnections, 0);
+        if (size <= 0) return list;
+
+        nint buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            if (GetExtendedTcpTable(buffer, ref size, true, AfInet, TcpTableOwnerPidConnections, 0) != 0)
+                return list;
+
+            int count = Marshal.ReadInt32(buffer);
+            nint ptr = nint.Add(buffer, 4);
+            int rowSize = Marshal.SizeOf<MIB_TCPROW_OWNER_PID>();
+
+            for (int i = 0; i < count; i++)
+            {
+                MIB_TCPROW_OWNER_PID row = Marshal.PtrToStructure<MIB_TCPROW_OWNER_PID>(ptr);
+                ptr = nint.Add(ptr, rowSize);
+
+                if (row.dwState is not (StateEstab or StateSynSent or StateSynRcvd))
+                    continue;
+
+                byte[] remBytes = BitConverter.GetBytes(row.dwRemoteAddr);
+                if (remBytes[0] is 0 or 127)
+                    continue;
+
+                int localPort = (int)(((row.dwLocalPort & 0xFF) << 8) | ((row.dwLocalPort >> 8) & 0xFF));
+                int remotePort = (int)(((row.dwRemotePort & 0xFF) << 8) | ((row.dwRemotePort >> 8) & 0xFF));
+                string localIp = new IPAddress(BitConverter.GetBytes(row.dwLocalAddr)).ToString();
+                string remoteIp = new IPAddress(remBytes).ToString();
+
+                int pid = (int)row.dwOwningPid;
+                var (procName, exePath) = procMap.TryGetValue(pid, out var info) ? info : ("Unknown", "-");
+
+                bool isPrivateLan = remBytes[0] == 10 ||
+                                    (remBytes[0] == 192 && remBytes[1] == 168) ||
+                                    (remBytes[0] == 172 && remBytes[1] >= 16 && remBytes[1] <= 31) ||
+                                    (remBytes[0] == 169 && remBytes[1] == 254);
+
+                var (suspicious, reasonEn, reasonKh) = EvaluateOutboundRisk(procName, exePath, remotePort);
+
+                // Skip benign internal LAN noise unless suspicious
+                if (isPrivateLan && !suspicious)
+                    continue;
+
+                list.Add(new ExternalConnectionInfo
+                {
+                    ProcessName = procName,
+                    Pid = pid,
+                    LocalEndpoint = $"{localIp}:{localPort}",
+                    RemoteAddress = remoteIp,
+                    RemotePort = remotePort,
+                    ExePath = exePath,
+                    IsSuspicious = suspicious,
+                    RiskReasonEn = reasonEn,
+                    RiskReasonKh = reasonKh
+                });
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+
+        return list
+            .GroupBy(c => (c.Pid, c.RemoteAddress, c.RemotePort))
+            .Select(g => g.First())
+            .OrderByDescending(c => c.IsSuspicious)
+            .ThenBy(c => c.ProcessName, StringComparer.OrdinalIgnoreCase)
+            .Take(60)
+            .ToList();
+    }
+
+    private static (bool Suspicious, string ReasonEn, string ReasonKh) EvaluateOutboundRisk(string procName, string exePath, int remotePort)
+    {
+        if (LolBinProcessNames.Contains(procName))
+        {
+            return (true,
+                $"Script/LOLBin '{procName}' connected to internet",
+                $"កម្មវិធី Script '{procName}' កំពុងភ្ជាប់ទៅអ៊ីនធឺណិតខាងក្រៅ");
+        }
+
+        string lowPath = exePath.ToLowerInvariant();
+        if (lowPath != "-" && (lowPath.Contains("\\appdata\\local\\temp\\") ||
+                               lowPath.Contains("\\windows\\temp\\") ||
+                               lowPath.Contains("\\users\\public\\") ||
+                               lowPath.Contains("\\downloads\\") ||
+                               lowPath.Contains("$recycle.bin")))
+        {
+            return (true,
+                "Executable running from Temp / Downloads / Public folder",
+                "កម្មវិធីរត់ចេញពីថត Temp / Downloads / Public កំពុងភ្ជាប់ចេញក្រៅ");
+        }
+
+        if (SuspiciousC2Ports.Contains(remotePort))
+        {
+            return (true,
+                $"Unusual C2 / Miner TCP Port :{remotePort}",
+                $"ភ្ជាប់ទៅ Port គួរឱ្យសង្ស័យ (RAT/Miner :{remotePort})");
+        }
+
+        return (false, "", "");
+    }
+
+    public static List<BrowserExtensionRiskInfo> ScanBrowserExtensions()
+    {
+        List<BrowserExtensionRiskInfo> results = [];
+        string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(localApp)) return results;
+
+        (string Browser, string UserDataDir)[] browsers =
+        [
+            ("Chrome", Path.Combine(localApp, @"Google\Chrome\User Data")),
+            ("Edge", Path.Combine(localApp, @"Microsoft\Edge\User Data")),
+            ("Brave", Path.Combine(localApp, @"BraveSoftware\Brave-Browser\User Data"))
+        ];
+
+        string[] profiles = ["Default", "Profile 1", "Profile 2"];
+        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (browser, userData) in browsers)
+        {
+            if (!Directory.Exists(userData)) continue;
+            foreach (string prof in profiles)
+            {
+                string extRoot = Path.Combine(userData, prof, "Extensions");
+                if (!Directory.Exists(extRoot)) continue;
+
+                try
+                {
+                    foreach (string extDir in Directory.EnumerateDirectories(extRoot))
+                    {
+                        string extId = Path.GetFileName(extDir);
+                        if (string.IsNullOrWhiteSpace(extId) || extId.Equals("Temp", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        if (!seen.Add($"{browser}:{extId}"))
+                            continue;
+
+                        string? verDir = Directory.EnumerateDirectories(extDir)
+                            .OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase)
+                            .FirstOrDefault();
+                        if (verDir == null) continue;
+
+                        string manifestPath = Path.Combine(verDir, "manifest.json");
+                        if (!File.Exists(manifestPath)) continue;
+
+                        var parsed = ParseExtensionManifest(browser, extId, verDir, manifestPath);
+                        if (parsed != null) results.Add(parsed);
+                    }
+                }
+                catch { }
+            }
+        }
+
+        return results
+            .OrderByDescending(e => e.IsHighRisk)
+            .ThenBy(e => e.Browser)
+            .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(50)
+            .ToList();
+    }
+
+    private static BrowserExtensionRiskInfo? ParseExtensionManifest(string browser, string extId, string verDir, string manifestPath)
+    {
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(manifestPath));
+            var root = doc.RootElement;
+
+            string rawName = root.TryGetProperty("name", out var nEl) ? (nEl.GetString() ?? extId) : extId;
+            string name = ResolveExtensionLocalizedName(verDir, rawName, extId);
+            string version = root.TryGetProperty("version", out var vEl) ? (vEl.GetString() ?? "-") : "-";
+
+            List<string> perms = [];
+            if (root.TryGetProperty("permissions", out var pArr) && pArr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var p in pArr.EnumerateArray())
+                    if (p.ValueKind == JsonValueKind.String && p.GetString() is string s) perms.Add(s);
+            }
+            if (root.TryGetProperty("host_permissions", out var hArr) && hArr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var h in hArr.EnumerateArray())
+                    if (h.ValueKind == JsonValueKind.String && h.GetString() is string s) perms.Add(s);
+            }
+
+            bool allSites = perms.Any(p => p.Contains("<all_urls>", StringComparison.OrdinalIgnoreCase) || p.Contains("*://*/*", StringComparison.OrdinalIgnoreCase) || p == "http://*/*" || p == "https://*/*");
+            bool cookies = perms.Any(p => p.Equals("cookies", StringComparison.OrdinalIgnoreCase));
+            bool intercept = perms.Any(p => p.StartsWith("webRequest", StringComparison.OrdinalIgnoreCase) || p.Equals("debugger", StringComparison.OrdinalIgnoreCase) || p.Equals("clipboardRead", StringComparison.OrdinalIgnoreCase) || p.Equals("proxy", StringComparison.OrdinalIgnoreCase));
+
+            bool highRisk = (allSites && cookies) || (cookies && intercept);
+            string summary = perms.Count > 0 ? string.Join(", ", perms.Take(6)) : "Minimal";
+
+            return new BrowserExtensionRiskInfo
+            {
+                Browser = browser,
+                ExtensionId = extId,
+                Name = name,
+                Version = version,
+                PermissionsSummary = summary,
+                IsHighRisk = highRisk,
+                RiskNoteEn = highRisk ? "Can read login cookies across websites" : "Standard permissions",
+                RiskNoteKh = highRisk ? "មានសិទ្ធិអាន Cookies គណនីលើគ្រប់វេបសាយ (ពិនិត្យបើមិនស្គាល់)" : "សិទ្ធិធម្មតា"
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string ResolveExtensionLocalizedName(string verDir, string rawName, string fallbackId)
+    {
+        if (!rawName.StartsWith("__MSG_", StringComparison.OrdinalIgnoreCase))
+            return rawName;
+
+        string key = rawName.Trim('_');
+        if (key.StartsWith("MSG_", StringComparison.OrdinalIgnoreCase))
+            key = key[4..];
+
+        string[] locales = ["en", "en_US", "en_GB"];
+        foreach (string loc in locales)
+        {
+            string msgPath = Path.Combine(verDir, "_locales", loc, "messages.json");
+            if (!File.Exists(msgPath)) continue;
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(msgPath));
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    if (prop.Name.Equals(key, StringComparison.OrdinalIgnoreCase) &&
+                        prop.Value.TryGetProperty("message", out var m) &&
+                        m.GetString() is string resolved &&
+                        !string.IsNullOrWhiteSpace(resolved))
+                    {
+                        return resolved;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        return $"Extension ({fallbackId[..Math.Min(10, fallbackId.Length)]}...)";
+    }
+
+    public static async Task<FileInspectionResult> InspectSuspectFileAsync(string filePath, CancellationToken ct = default)
+    {
+        string cleaned = filePath.Trim().Trim('"');
+        if (!File.Exists(cleaned))
+        {
+            return new FileInspectionResult
+            {
+                Exists = false,
+                FilePath = cleaned,
+                VerdictEn = "File not found.",
+                VerdictKh = "រកមិនឃើញឯកសារនេះទេ។"
+            };
+        }
+
+        FileInfo fi = new(cleaned);
+        double sizeMb = Math.Round(fi.Length / 1024.0 / 1024.0, 2);
+        bool doubleExt = Regex.IsMatch(fi.Name, @"\.(pdf|doc|docx|xls|xlsx|ppt|pptx|jpg|jpeg|png|mp4|mp3|zip|txt)\.(exe|scr|bat|cmd|vbs|js|ps1|hta|msi|lnk|com)$", RegexOptions.IgnoreCase);
+
+        string sha256;
+        await using (FileStream fs = new(cleaned, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            byte[] hash = await SHA256.HashDataAsync(fs, ct);
+            sha256 = Convert.ToHexString(hash).ToLowerInvariant();
+        }
+
+        string originUrl = ReadMarkOfTheWebOrigin(cleaned);
+
+        string escaped = cleaned.Replace("'", "''");
+        string ps = $$"""
+            $sig = Get-AuthenticodeSignature -LiteralPath '{{escaped}}' -ErrorAction SilentlyContinue
+            [PSCustomObject]@{
+                Status = if ($sig) { "$($sig.Status)" } else { "Unknown" }
+                Signer = if ($sig -and $sig.SignerCertificate) { "$($sig.SignerCertificate.Subject)" } else { "-" }
+            } | ConvertTo-Json -Compress
+            """;
+
+        string sigStatus = "Unknown";
+        string signer = "-";
+        var (_, outJson) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 15000, ct);
+        if (CommandRunner.TryParseJson(outJson, out JsonDocument? doc) && doc != null)
+        {
+            using (doc)
+            {
+                sigStatus = doc.RootElement.TryGetProperty("Status", out var s) ? (s.GetString() ?? "Unknown") : "Unknown";
+                signer = doc.RootElement.TryGetProperty("Signer", out var sg) ? (sg.GetString() ?? "-") : "-";
+            }
+        }
+
+        bool trusted = sigStatus.Equals("Valid", StringComparison.OrdinalIgnoreCase) && !doubleExt;
+        string verdictEn;
+        string verdictKh;
+
+        if (doubleExt)
+        {
+            verdictEn = "DANGER: Double-extension phishing file disguise detected! DO NOT OPEN.";
+            verdictKh = "គ្រោះថ្នាក់ខ្លាំង៖ ជាឯកសារបន្លំកន្ទុយពីរជាន់ (ឧ. .pdf.exe)! កុំបើកដាច់ខាត!";
+        }
+        else if (sigStatus.Equals("HashMismatch", StringComparison.OrdinalIgnoreCase))
+        {
+            verdictEn = "CRITICAL: File signature tampered (HashMismatch)! Likely modified/infected binary.";
+            verdictKh = "គ្រោះថ្នាក់៖ ហត្ថលេខាឌីជីថលត្រូវបានក្លែងបន្លំ ឬកែប្រែ (HashMismatch)! កុំដំណើរការ!";
+        }
+        else if (trusted)
+        {
+            verdictEn = "Verified Digital Signature (Valid Authenticode certificate).";
+            verdictKh = "មានហត្ថលេខាឌីជីថលត្រឹមត្រូវ (Valid Digital Signature)។";
+        }
+        else
+        {
+            verdictEn = $"CAUTION: File is '{sigStatus}' (unsigned). Fake AI tools & cracked apps often come unsigned.";
+            verdictKh = $"ប្រុងប្រយ័ត្ន៖ ឯកសារគ្មានហត្ថលេខាផ្លូវការ ({sigStatus})! មេរោគបន្លំជាកម្មវិធី AI ឬ Crack ច្រើនតែគ្មាន Signature។";
+        }
+
+        return new FileInspectionResult
+        {
+            Exists = true,
+            FilePath = cleaned,
+            FileName = fi.Name,
+            SizeMb = sizeMb,
+            Sha256 = sha256,
+            SignatureStatus = sigStatus,
+            SignerSubject = signer,
+            OriginUrl = originUrl,
+            HasDoubleExtensionTrap = doubleExt,
+            IsTrustedSignature = trusted,
+            VerdictEn = verdictEn,
+            VerdictKh = verdictKh
+        };
+    }
+
+    private static string ReadMarkOfTheWebOrigin(string filePath)
+    {
+        try
+        {
+            string ads = filePath + ":Zone.Identifier";
+            if (!File.Exists(ads)) return "-";
+            List<string> urls = [];
+            foreach (string line in File.ReadAllLines(ads))
+            {
+                if (line.StartsWith("HostUrl=", StringComparison.OrdinalIgnoreCase) ||
+                    line.StartsWith("ReferrerUrl=", StringComparison.OrdinalIgnoreCase))
+                {
+                    urls.Add(line.Trim());
+                }
+            }
+            return urls.Count > 0 ? string.Join(" | ", urls) : "Internet Zone (Downloaded)";
+        }
+        catch
+        {
+            return "-";
+        }
+    }
+
+    private static bool IsFileExtensionHidden()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
+            if (key?.GetValue("HideFileExt") is int val)
+                return val != 0;
+        }
+        catch { }
+        return false;
+    }
+
+    private static bool IsAutoPlayDisabled()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers");
+            if (key?.GetValue("DisableAutoplay") is int val && val == 1)
+                return true;
+        }
+        catch { }
+        return false;
+    }
+
+    private static (bool HasIssue, string Detail) CheckProxyAndPacHijack()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
+            if (key == null) return (false, "");
+
+            string? pac = key.GetValue("AutoConfigURL")?.ToString();
+            if (!string.IsNullOrWhiteSpace(pac))
+                return (true, $"PAC: {pac}");
+
+            if (key.GetValue("ProxyEnable") is int pe && pe == 1)
+            {
+                string srv = key.GetValue("ProxyServer")?.ToString() ?? "Enabled";
+                return (true, $"Proxy: {srv}");
+            }
+        }
+        catch { }
+        return (false, "");
+    }
+
+    private static List<string> GetUnusualPublicDnsServers()
+    {
+        HashSet<string> unusual = new(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                if (nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+
+                foreach (var dns in nic.GetIPProperties().DnsAddresses)
+                {
+                    if (dns.AddressFamily != AddressFamily.InterNetwork) continue;
+                    byte[] b = dns.GetAddressBytes();
+                    bool isPrivate = b[0] == 10 || b[0] == 127 ||
+                                     (b[0] == 192 && b[1] == 168) ||
+                                     (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+                                     (b[0] == 100 && b[1] >= 64 && b[1] <= 127);
+                    string ipStr = dns.ToString();
+                    if (!isPrivate && !TrustedPublicDns.Contains(ipStr))
+                        unusual.Add(ipStr);
+                }
+            }
+        }
+        catch { }
+        return unusual.ToList();
+    }
+
+    private static List<string> CheckSuspiciousHostsRedirects()
+    {
+        List<string> flagged = [];
+        string[] protectedKeywords =
+        [
+            "microsoft.com", "windowsupdate", "defender", "virustotal", "google.com",
+            "gmail.com", "facebook.com", "telegram.org", "openai.com", "chatgpt.com",
+            "ababank.com", "acledabank.com"
+        ];
+
+        try
+        {
+            string hostsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"drivers\etc\hosts");
+            if (!File.Exists(hostsPath)) return flagged;
+
+            foreach (string raw in File.ReadAllLines(hostsPath))
+            {
+                string line = raw.Trim();
+                if (string.IsNullOrEmpty(line) || line.StartsWith('#')) continue;
+                if (protectedKeywords.Any(k => line.Contains(k, StringComparison.OrdinalIgnoreCase)))
+                    flagged.Add(line);
+            }
+        }
+        catch { }
+        return flagged;
+    }
+
+    private static List<string> DetectActiveRemoteAccessTools()
+    {
+        HashSet<string> found = new(StringComparer.OrdinalIgnoreCase);
+        foreach (Process p in Process.GetProcesses())
+        {
+            try
+            {
+                string name = p.ProcessName;
+                foreach (var (prefix, label) in KnownRemoteTools)
+                {
+                    if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                        found.Add(label);
+                }
+            }
+            catch { }
+            finally { p.Dispose(); }
+        }
+        return found.ToList();
+    }
+
+    private static List<string> ScanStartupFolderFiles()
+    {
+        List<string> items = [];
+        string[] dirs =
+        [
+            Environment.GetFolderPath(Environment.SpecialFolder.Startup),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup)
+        ];
+
+        foreach (string dir in dirs)
+        {
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) continue;
+            try
+            {
+                foreach (string f in Directory.EnumerateFiles(dir))
+                {
+                    string name = Path.GetFileName(f);
+                    if (name.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
+                    items.Add($"[StartupFolder] {name}");
+                }
+            }
+            catch { }
+        }
+        return items;
+    }
+
+    private static async Task<(bool PuaOn, bool RealTimeOn, bool RemoteRegRunning, List<string> SuspiciousTasks)> QuerySystemHardeningAndTasksAsync(CancellationToken ct)
+    {
+        const string ps = """
+            $rt = $true
+            $pua = $false
+            try {
+                $st = Get-MpComputerStatus -ErrorAction Stop
+                $rt = [bool]$st.RealTimeProtectionEnabled
+                $pref = Get-MpPreference -ErrorAction Stop
+                $pua = ([int]$pref.PUAProtection -eq 1)
+            } catch {}
+            $remReg = ((Get-Service -Name 'RemoteRegistry' -ErrorAction SilentlyContinue).Status -eq 'Running')
+            $tasks = @()
+            try {
+                $tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue |
+                    Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled' } |
+                    ForEach-Object {
+                        $tName = $_.TaskName
+                        foreach ($a in $_.Actions) {
+                            $exe = "$($a.Execute) $($a.Arguments)".Trim()
+                            if ($exe -match '(?i)(powershell.*(-enc|hidden|irm|iex|downloadstring)|mshta|wscript|cscript|\\appdata\\local\\temp\\|\\users\\public\\)') {
+                                "[Task] $tName -> $exe"
+                            }
+                        }
+                    } | Select-Object -First 6)
+            } catch {}
+            [PSCustomObject]@{
+                Rt = $rt
+                Pua = $pua
+                RemReg = $remReg
+                Tasks = $tasks
+            } | ConvertTo-Json -Compress
+            """;
+
+        var (_, output) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 20000, ct);
+        List<string> tasks = [];
+        bool rt = true, pua = false, remReg = false;
+
+        if (CommandRunner.TryParseJson(output, out JsonDocument? doc) && doc != null)
+        {
+            using (doc)
+            {
+                var root = doc.RootElement;
+                rt = !root.TryGetProperty("Rt", out var rEl) || rEl.ValueKind != JsonValueKind.False;
+                pua = root.TryGetProperty("Pua", out var pEl) && pEl.ValueKind == JsonValueKind.True;
+                remReg = root.TryGetProperty("RemReg", out var rrEl) && rrEl.ValueKind == JsonValueKind.True;
+
+                if (root.TryGetProperty("Tasks", out var tEl))
+                {
+                    if (tEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var x in tEl.EnumerateArray())
+                            if (x.GetString() is string s && !string.IsNullOrWhiteSpace(s)) tasks.Add(s);
+                    }
+                    else if (tEl.ValueKind == JsonValueKind.String && tEl.GetString() is string single && !string.IsNullOrWhiteSpace(single))
+                    {
+                        tasks.Add(single);
+                    }
+                }
+            }
+        }
+
+        return (pua, rt, remReg, tasks);
+    }
+}

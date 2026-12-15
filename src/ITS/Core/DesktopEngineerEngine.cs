@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace ITS.Core;
@@ -205,5 +207,96 @@ public static class DesktopEngineerEngine
         }
 
         return list.OrderBy(s => s.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public static List<ProcessHogInfo> GetTopResourceHogs(int topCount = 12)
+    {
+        List<ProcessHogInfo> hogs = [];
+        foreach (Process p in Process.GetProcesses())
+        {
+            try
+            {
+                if (p.Id is 0 or 4) continue;
+                double memMb = Math.Round(p.WorkingSet64 / 1024.0 / 1024.0, 1);
+                double cpuSec = 0;
+                string path = "-";
+                try { cpuSec = Math.Round(p.TotalProcessorTime.TotalSeconds, 1); } catch { }
+                try { path = p.MainModule?.FileName ?? "-"; } catch { }
+
+                string low = path.ToLowerInvariant();
+                bool suspicious = low != "-" && (low.Contains("\\appdata\\local\\temp\\") ||
+                                                 low.Contains("\\windows\\temp\\") ||
+                                                 low.Contains("\\users\\public\\") ||
+                                                 low.Contains("\\downloads\\"));
+
+                hogs.Add(new ProcessHogInfo
+                {
+                    Name = p.ProcessName,
+                    Pid = p.Id,
+                    MemoryMb = memMb,
+                    CpuSeconds = cpuSec,
+                    ExePath = path,
+                    IsSuspiciousPath = suspicious
+                });
+            }
+            catch { }
+            finally { p.Dispose(); }
+        }
+
+        return hogs
+            .OrderByDescending(h => h.IsSuspiciousPath)
+            .ThenByDescending(h => h.MemoryMb)
+            .Take(topCount)
+            .ToList();
+    }
+
+    public static async Task<List<WifiCredentialInfo>> GetSavedWifiCredentialsAsync(CancellationToken ct = default)
+    {
+        List<WifiCredentialInfo> list = [];
+        var (code, rawProfiles) = await CommandRunner.RunProcessAsync("netsh.exe", "wlan show profiles", 8000, ct);
+        if (code != 0 || string.IsNullOrWhiteSpace(rawProfiles))
+            return list;
+
+        List<string> ssids = [];
+        foreach (string rawLine in rawProfiles.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var m = Regex.Match(rawLine, @"All User Profile\s*:\s*(.+)$", RegexOptions.IgnoreCase);
+            if (!m.Success) continue;
+            string ssid = m.Groups[1].Value.Trim();
+            if (!string.IsNullOrWhiteSpace(ssid) && !ssids.Contains(ssid, StringComparer.OrdinalIgnoreCase))
+                ssids.Add(ssid);
+        }
+
+        using SemaphoreSlim sem = new(6);
+        var tasks = ssids.Take(25).Select(async ssid =>
+        {
+            await sem.WaitAsync(ct);
+            try
+            {
+                string safeArg = ssid.Replace("\"", "");
+                var (_, detail) = await CommandRunner.RunProcessAsync("netsh.exe", $"wlan show profile name=\"{safeArg}\" key=clear", 5000, ct);
+                string auth = "WPA2/WPA3";
+                string key = "-";
+                foreach (string dl in detail.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var am = Regex.Match(dl, @"Authentication\s*:\s*(.+)$", RegexOptions.IgnoreCase);
+                    if (am.Success) auth = am.Groups[1].Value.Trim();
+                    var km = Regex.Match(dl, @"Key Content\s*:\s*(.+)$", RegexOptions.IgnoreCase);
+                    if (km.Success) key = km.Groups[1].Value.Trim();
+                }
+                return new WifiCredentialInfo { Ssid = ssid, Security = auth, Password = key };
+            }
+            catch
+            {
+                return new WifiCredentialInfo { Ssid = ssid };
+            }
+            finally
+            {
+                sem.Release();
+            }
+        });
+
+        list.AddRange(await Task.WhenAll(tasks));
+        return list;
     }
 }
