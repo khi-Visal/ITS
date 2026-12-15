@@ -6,6 +6,8 @@
 
 **ITS PRO v4.0 (`ITS.exe`)** គឺជាឈុតកម្មវិធី Portable IT Support & Cyber Anti-Hack គ្រប់ជំនាញសម្រាប់ការងារប្រចាំថ្ងៃ (មិនចាំបាច់ Install មិនក្លាយជា App ជាប់ម៉ាស៊ីនអតិថិជន) រចនាជាភាសា **ខ្មែរ / English** ជាមួយប្រអប់ស្វែងរករហ័ស **`Ctrl + K`** និងប្រព័ន្ធការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
 
+📩 **ទំនាក់ទំនង Telegram ផ្ទាល់**: [https://t.me/KHIVISAL](https://t.me/KHIVISAL) (`@KHIVISAL`)
+
 ---
 
 ## ⚡ ដំណើរការលើម៉ាស៊ីនអតិថិជនតាម Command ខ្លី (Auto SHA-256 Verify + Auto-Clean)

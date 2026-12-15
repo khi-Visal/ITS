@@ -48,8 +48,11 @@
 
                         <RadioButton x:Name="NavDiagnose" Style="{StaticResource NavButtonStyle}" IsChecked="True" Checked="Nav_Checked" Tag="Diagnose">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🩺" Margin="0,0,9,0"/>
-                                <TextBlock x:Name="LblNavDiagnose" Text="Auto-Diagnose"/>
+                                <Path Data="M1,9 L4.8,9 L6.8,3.5 L10.2,14.5 L12.3,9 L16.5,9"
+                                      Stroke="#22D3EE" StrokeThickness="2"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblNavDiagnose" Text="Auto-Diagnose" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
 
@@ -117,14 +120,58 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- Zero Data Loss Guarantee Footer -->
-                <Border Grid.Row="2" Background="#0F2925" BorderBrush="#10B981" BorderThickness="1" CornerRadius="10" Padding="11" Margin="0,10,0,0">
-                    <StackPanel>
-                        <TextBlock x:Name="TxtShieldTitle" Text="🔒 Zero-Data-Loss Guard" FontWeight="Bold" FontSize="12" Foreground="#6EE7B7"/>
-                        <TextBlock x:Name="TxtShieldDesc" Text="Desktop, Documents, Downloads, Pictures &amp; OneDrive are strictly protected."
-                                   FontSize="11" LineHeight="17" Foreground="#A7F3D0" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                    </StackPanel>
-                </Border>
+                <!-- Telegram Direct Contact + Zero Data Loss Guarantee Footer -->
+                <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                    <Button x:Name="BtnOpenTelegram" Cursor="Hand" ToolTip="https://t.me/KHIVISAL" Click="BtnOpenTelegram_Click" Margin="0,0,0,8">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="TgBd" Background="#0D223A" BorderBrush="#2AABEE" BorderThickness="1" CornerRadius="10" Padding="10,8">
+                                    <ContentPresenter/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="TgBd" Property="Background" Value="#143256"/>
+                                        <Setter TargetName="TgBd" Property="BorderBrush" Value="#7DD3FC"/>
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="TgBd" Property="Opacity" Value="0.85"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Width="34" Height="34" CornerRadius="17" VerticalAlignment="Center">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#37BBFE" Offset="0"/>
+                                        <GradientStop Color="#007DBB" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Path Data="M19.8,4.4 L3.1,10.8 C2.0,11.3 2.0,11.9 2.9,12.2 L7.2,13.5 L17.1,7.3 C17.6,7.0 18.0,7.2 17.6,7.5 L9.6,14.7 L9.3,19.1 C9.7,19.1 9.9,18.9 10.2,18.7 L12.3,16.6 L16.7,19.9 C17.5,20.3 18.1,20.1 18.3,19.1 L21.2,5.6 C21.5,4.4 20.7,3.9 19.8,4.4 Z"
+                                      Fill="#FFFFFF" Stretch="Uniform" Width="17" Height="17"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,1,0"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtTelegramTitle" Text="ទាក់ទង Telegram" FontWeight="Bold" FontSize="12" Foreground="#FFFFFF"/>
+                                <TextBlock Text="@KHIVISAL • t.me/KHIVISAL" FontSize="11" FontWeight="SemiBold" Foreground="#38BDF8" Margin="0,1,0,0"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="↗" FontSize="14" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,2,0"/>
+                        </Grid>
+                    </Button>
+
+                    <Border Background="#0F2925" BorderBrush="#10B981" BorderThickness="1" CornerRadius="10" Padding="11,9">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtShieldTitle" Text="🔒 Zero-Data-Loss Guard" FontWeight="Bold" FontSize="12" Foreground="#6EE7B7"/>
+                            <TextBlock x:Name="TxtShieldDesc" Text="Desktop, Documents, Downloads, Pictures &amp; OneDrive are strictly protected."
+                                       FontSize="11" LineHeight="16.5" Foreground="#A7F3D0" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </Grid>
         </Border>
 
@@ -284,7 +331,7 @@
                                     <Button x:Name="BtnHubWifi" Content="📶 Wi-Fi Passwords" Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" Margin="0,2,7,2" Click="BtnJumpWifi_Click"/>
                                     <Button x:Name="BtnHubSlowPc" Content="🔥 Slow PC Hogs" Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" Margin="0,2,7,2" Click="BtnJumpHogs_Click"/>
                                     <Button x:Name="BtnHubOneDrive" Content="☁️ Reset OneDrive" Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" Margin="0,2,7,2" Tag="reset-onedrive" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnHubClipScrub" Content="🧹 Scrub Clipboard" Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" Margin="0,2,7,2" Tag="scrub-clipboard-secrets" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnHubClipScrub" Content="✨ Scrub Clipboard" Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" Margin="0,2,7,2" Tag="scrub-clipboard-secrets" Click="BtnExecuteFixTag_Click"/>
                                     <Button x:Name="BtnHubSpeed" Content="🚀 Speed Test" Style="{StaticResource SecondaryButtonStyle}" Padding="11,6" Margin="0,2,0,2" Click="BtnJumpSpeed_Click"/>
                                 </WrapPanel>
                             </Grid>
@@ -594,9 +641,9 @@
                                 <Grid Margin="0,0,0,10">
                                     <TextBlock x:Name="LblDrivesTitle" Text="Fixed Drives, SMART &amp; CHKDSK / Cleanmgr Tools" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <Button x:Name="BtnDiskPrefetch" Content="🧹 Temp + Prefetch" Style="{StaticResource SafeButtonStyle}" Margin="0,0,6,0" Tag="clean-prefetch" Click="BtnExecuteFixTag_Click"/>
+                                        <Button x:Name="BtnDiskPrefetch" Content="✨ Temp + Prefetch" Style="{StaticResource SafeButtonStyle}" Margin="0,0,6,0" Tag="clean-prefetch" Click="BtnExecuteFixTag_Click"/>
                                         <Button x:Name="BtnDiskChkdsk" Content="🔍 CHKDSK C: /scan" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,0" Tag="chkdsk-scan" Click="BtnExecuteFixTag_Click"/>
-                                        <Button x:Name="BtnDiskCleanmgr" Content="🧹 Open Cleanmgr" Style="{StaticResource SafeButtonStyle}" Margin="0,0,6,0" Tag="run-cleanmgr" Click="BtnExecuteFixTag_Click"/>
+                                        <Button x:Name="BtnDiskCleanmgr" Content="✨ Open Cleanmgr" Style="{StaticResource SafeButtonStyle}" Margin="0,0,6,0" Tag="run-cleanmgr" Click="BtnExecuteFixTag_Click"/>
                                         <Button x:Name="BtnDiskWinsxs" Content="📦 WinSxS Cleanup" Style="{StaticResource SecondaryButtonStyle}" Tag="dism-cleanup" Click="BtnExecuteFixTag_Click"/>
                                     </StackPanel>
                                 </Grid>
@@ -893,7 +940,7 @@
                         <!-- Essential Windows Admin Launchers -->
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock x:Name="LblAdminConsolesTitle" Text="🧰 Essential Windows Engineering &amp; Admin Tools" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="LblAdminConsolesTitle" Text="⚙️ Essential Windows Engineering &amp; Admin Tools" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
                                 <WrapPanel>
                                     <Button x:Name="BtnToolDevMgmt" Content="🔌 Device Manager" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="devmgmt.msc" Click="BtnLaunchTool_Click"/>
                                     <Button x:Name="BtnToolDiskMgmt" Content="💽 Disk Management" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="diskmgmt.msc" Click="BtnLaunchTool_Click"/>
@@ -994,7 +1041,7 @@
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" BorderBrush="#2563EB">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
-                                    <TextBlock x:Name="LblSubnetCalcTitle" Text="🧮 IPv4 Subnet / CIDR Calculator" FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="LblSubnetCalcTitle" Text="📊 IPv4 Subnet / CIDR Calculator" FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" VerticalAlignment="Center"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                         <TextBox x:Name="TxtCidrInput" Text="192.168.1.10/24" Width="220" Padding="8,6" Background="{StaticResource BgRootBrush}"
                                                  Foreground="#FFFFFF" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0"/>
@@ -1300,7 +1347,7 @@
                             <WrapPanel>
                                 <Button x:Name="BtnSecAiHarden" Content="🛡️ Activate AI Anti-Hack Shield" Style="{StaticResource CyberButtonStyle}" Margin="0,0,8,6" Tag="harden-ai-anti-hack" Click="BtnExecuteFixTag_Click"/>
                                 <Button x:Name="BtnSecShowExt" Content="👁️ Show File Extensions (.exe)" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="show-file-extensions" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecScrubClip" Content="🧹 Scrub Clipboard Passwords" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="scrub-clipboard-secrets" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecScrubClip" Content="✨ Scrub Clipboard Passwords" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="scrub-clipboard-secrets" Click="BtnExecuteFixTag_Click"/>
                                 <Button x:Name="BtnSecDefender" Content="🔍 Defender Quick Scan" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="defender-quick-scan" Click="BtnExecuteFixTag_Click"/>
                                 <Button x:Name="BtnSecFirewall" Content="🔥 Enable Firewall" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="enable-firewall" Click="BtnExecuteFixTag_Click"/>
                                 <Button x:Name="BtnSecHosts" Content="📄 Backup &amp; Restore Hosts" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="restore-hosts" Click="BtnExecuteFixTag_Click"/>
@@ -1339,7 +1386,7 @@
                         <!-- AI-Era Cyber Posture Checks -->
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock x:Name="LblCyberChecksTitle" Text="🧠 8-Vector Anti-Hack &amp; Data-Theft Posture Audit" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="LblCyberChecksTitle" Text="🛡️ 8-Vector Anti-Hack &amp; Data-Theft Posture Audit" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
                                 <ItemsControl x:Name="CyberChecksListControl">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -1401,7 +1448,7 @@
 
                             <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="8,0,0,0">
                                 <StackPanel>
-                                    <TextBlock x:Name="LblBrowserExtTitle" Text="🧩 Browser Extensions Cookie / Session Audit" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="LblBrowserExtTitle" Text="🔐 Browser Extensions Cookie / Session Audit" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
                                     <ItemsControl x:Name="BrowserExtListControl">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>

@@ -164,6 +164,7 @@ public partial class MainWindow : Window
         LblNavSecurity.Text = L.T("Cyber & Anti-Hack", "ការពារ Anti-Hack (សម័យ AI)");
         LblNavAudit.Text = L.T("Safety & Activity", "ប្រវត្តិ & ការការពារ");
 
+        TxtTelegramTitle.Text = L.T("Telegram Support", "ទាក់ទង Telegram");
         TxtShieldTitle.Text = L.T("🔒 Zero-Data-Loss Guard", "🔒 ការពារឯកសារសំខាន់ 100%");
         TxtShieldDesc.Text = L.T(
             "Desktop, Documents, Downloads, Pictures & OneDrive are strictly protected.",
@@ -190,7 +191,7 @@ public partial class MainWindow : Window
         BtnHubWifi.Content = L.T("📶 Wi-Fi Passwords", "📶 មើលលេខសម្ងាត់ Wi-Fi");
         BtnHubSlowPc.Content = L.T("🔥 Slow PC Hogs", "🔥 រកកម្មវិធីស៊ី RAM/CPU");
         BtnHubOneDrive.Content = L.T("☁️ Reset OneDrive", "☁️ កែ OneDrive គាំង");
-        BtnHubClipScrub.Content = L.T("🧹 Scrub Clipboard", "🧹 លុប Password ក្នុង Copy");
+        BtnHubClipScrub.Content = L.T("✨ Scrub Clipboard", "✨ លុប Password ក្នុង Copy");
         BtnHubSpeed.Content = L.T("🚀 Speed Test", "🚀 វាស់ល្បឿន Net");
         BtnAutoFixSafe.Content = L.T("✨ Auto-Fix Safe Issues", "✨ ជួសជុលបញ្ហាសុវត្ថិភាពទាំងអស់");
         LblRepairsHeader.Text = L.T("IT Technician Repair Toolkit (Guarded Against Data Loss)", "ឧបករណ៍ជួសជុល IT (ការពារមិនឱ្យបាត់បង់ឯកសារ)");
@@ -234,9 +235,9 @@ public partial class MainWindow : Window
         LblAssetCardLic.Text = L.T("LICENSE & BITLOCKER", "អាជ្ញាប័ណ្ណ & BITLOCKER");
         LblPrintersTitle.Text = L.T("🖨️ Installed Printers & Ports", "🖨️ បញ្ជីព្រីនធ័រដែលបានដំឡើង");
         LblDrivesTitle.Text = L.T("Fixed Drives, SMART & CHKDSK / Cleanmgr Tools", "ថាសផ្ទុក SMART & ឧបករណ៍ Temp+Prefetch / CHKDSK / Cleanmgr");
-        BtnDiskPrefetch.Content = L.T("🧹 Temp + Prefetch", "🧹 សម្អាត Temp + Prefetch");
+        BtnDiskPrefetch.Content = L.T("✨ Temp + Prefetch", "✨ សម្អាត Temp + Prefetch");
         BtnDiskChkdsk.Content = L.T("🔍 CHKDSK C: /scan", "🔍 ស្កេនថាស CHKDSK");
-        BtnDiskCleanmgr.Content = L.T("🧹 Open Cleanmgr", "🧹 សម្អាតថាស Cleanmgr");
+        BtnDiskCleanmgr.Content = L.T("✨ Open Cleanmgr", "✨ សម្អាតថាស Cleanmgr");
         BtnDiskWinsxs.Content = L.T("📦 WinSxS Cleanup", "📦 សម្អាត WinSxS");
         LblBsodTitle.Text = L.T("💥 BSOD Crash Analyzer (30d)", "💥 វិភាគប្រវត្តិ Blue Screen (BSOD 30 ថ្ងៃ)");
         LblEventsTitle.Text = L.T("Windows Event Errors (24h)", "កំហុស Windows Events (24 ម៉ោង)");
@@ -280,7 +281,7 @@ public partial class MainWindow : Window
 
         // Software & Tools View
         LblSoftwareHeader.Text = L.T("Software & Tools — Inventory, Winget Updates, Services & Admin Consoles", "កម្មវិធី & ឧបករណ៍ — បញ្ជីកម្មវិធី, Winget Updates, Services & ឧបករណ៍ Windows");
-        LblAdminConsolesTitle.Text = L.T("🧰 Essential Windows Engineering & Admin Tools", "🧰 ផ្លូវកាត់បើកឧបករណ៍គ្រប់គ្រង Windows សំខាន់ៗ");
+        LblAdminConsolesTitle.Text = L.T("⚙️ Essential Windows Engineering & Admin Tools", "⚙️ ផ្លូវកាត់បើកឧបករណ៍គ្រប់គ្រង Windows សំខាន់ៗ");
         BtnToolDevMgmt.Content = L.T("🔌 Device Manager", "🔌 គ្រប់គ្រង Driver (Device Mgr)");
         BtnToolDiskMgmt.Content = L.T("💽 Disk Management", "💽 គ្រប់គ្រងថាស (Disk Mgmt)");
         BtnToolServices.Content = L.T("⚙️ Services (services.msc)", "⚙️ សេវាកម្ម Windows (Services)");
@@ -300,7 +301,7 @@ public partial class MainWindow : Window
 
         // Network Basic View
         LblNetBasicHeader.Text = L.T("Network Basic — Subnet Calculator, RJ45 Pinout, Ports & CLI Cheat-Sheet", "មូលដ្ឋានបណ្តាញ (Network Basic) — គណនា IP/Subnet, ខ្សែ RJ45, Port & ពាក្យបញ្ជា");
-        LblSubnetCalcTitle.Text = L.T("🧮 IPv4 Subnet / CIDR Calculator", "🧮 ម៉ាស៊ីនគណនា IPv4 Subnet / CIDR");
+        LblSubnetCalcTitle.Text = L.T("📊 IPv4 Subnet / CIDR Calculator", "📊 ម៉ាស៊ីនគណនា IPv4 Subnet / CIDR");
         BtnCalcSubnet.Content = L.T("Calculate", "គណនា");
         LblSubCardNet.Text = L.T("NETWORK / BROADCAST", "NETWORK / BROADCAST");
         LblSubCardMask.Text = L.T("SUBNET / WILDCARD", "SUBNET / WILDCARD");
@@ -349,7 +350,7 @@ public partial class MainWindow : Window
         LblCyberRemoteKpi.Text = L.T("REMOTE CONTROL WATCH", "តាមដានកម្មវិធីបញ្ជាពីចម្ងាយ");
         BtnSecAiHarden.Content = L.T("🛡️ Activate AI Anti-Hack Shield", "🛡️ បើករបាំងការពារ Anti-Hack សម័យ AI");
         BtnSecShowExt.Content = L.T("👁️ Show File Extensions (.exe)", "👁️ បង្ហាញកន្ទុយ File (.exe)");
-        BtnSecScrubClip.Content = L.T("🧹 Scrub Clipboard Passwords", "🧹 លុប Password ក្នុង Clipboard");
+        BtnSecScrubClip.Content = L.T("✨ Scrub Clipboard Passwords", "✨ លុប Password ក្នុង Clipboard");
         BtnSecRestorePt.Content = L.T("🛡️ Create Restore Point", "🛡️ បង្កើត Restore Point");
         BtnSecDefender.Content = L.T("🔍 Defender Quick Scan", "🔍 ស្កេនមេរោគរហ័ស");
         BtnSecFirewall.Content = L.T("🔥 Enable Firewall", "🔥 បើក Firewall ទាំងអស់");
@@ -359,9 +360,9 @@ public partial class MainWindow : Window
         BtnBrowseSuspectFile.Content = L.T("📂 Browse...", "📂 ជ្រើសរើស File...");
         BtnVerifySuspectFile.Content = L.T("🔍 Check File Safety", "🔍 ពិនិត្យសុវត្ថិភាព File");
         BtnCopySuspectHash.Content = L.T("📋 Copy SHA-256", "📋 ចម្លង SHA-256");
-        LblCyberChecksTitle.Text = L.T("🧠 8-Vector Anti-Hack & Data-Theft Posture Audit", "🧠 លទ្ធផលត្រួតពិនិត្យសុវត្ថិភាពប្រឆាំងការ Hack និងការលួចទិន្នន័យ");
+        LblCyberChecksTitle.Text = L.T("🛡️ 8-Vector Anti-Hack & Data-Theft Posture Audit", "🛡️ លទ្ធផលត្រួតពិនិត្យសុវត្ថិភាពប្រឆាំងការ Hack និងការលួចទិន្នន័យ");
         LblOutboundRadarTitle.Text = L.T("🌐 Live Outbound External Connections Radar", "🌐 រ៉ាដាតាមដានកម្មវិធីកំពុងភ្ជាប់ទៅអ៊ីនធឺណិតខាងក្រៅ");
-        LblBrowserExtTitle.Text = L.T("🧩 Browser Extensions Cookie / Session Audit", "🧩 ត្រួតពិនិត្យ Browser Extensions ដែលអាចអាន Cookies/គណនី");
+        LblBrowserExtTitle.Text = L.T("🔐 Browser Extensions Cookie / Session Audit", "🔐 ត្រួតពិនិត្យ Browser Extensions ដែលអាចអាន Cookies/គណនី");
         LblStartupTitle.Text = L.T("Startup Registry Inspector (Quarantine Backs Up To Vault)", "កម្មវិធីបើកពេលចូល Windows (Quarantine មាន Backup ទុកក្នុង Vault)");
 
         // Audit View
@@ -1694,6 +1695,22 @@ public partial class MainWindow : Window
     {
         Directory.CreateDirectory(SafetyGuard.VaultRoot);
         Process.Start(new ProcessStartInfo { FileName = SafetyGuard.VaultRoot, UseShellExecute = true });
+    }
+
+    private void BtnOpenTelegram_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "https://t.me/KHIVISAL",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            ItsDialog.Info(this, "Telegram", ex.Message, isSuccess: false);
+        }
     }
 
     private void BtnOpenReportsFolder_Click(object sender, RoutedEventArgs e)

@@ -49,9 +49,9 @@
             <GradientStop Color="#0891B2" Offset="1"/>
         </LinearGradientBrush>
 
-        <!-- Crisp Latin (Segoe UI Variable) + Embedded Google Noto Sans Khmer -->
-        <FontFamily x:Key="AppFont">Segoe UI Variable Text, Segoe UI, pack://application:,,,/Assets/Fonts/#Noto Sans Khmer, Noto Sans Khmer, Khmer OS Battambang</FontFamily>
-        <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, pack://application:,,,/Assets/Fonts/#Noto Sans Khmer</FontFamily>
+        <!-- Crisp Latin (Segoe UI Variable) + Emoji + Embedded Google Noto Sans Khmer -->
+        <FontFamily x:Key="AppFont">Segoe UI Variable Text, Segoe UI, Segoe UI Emoji, Segoe UI Symbol, pack://application:,,,/Assets/Fonts/#Noto Sans Khmer, Noto Sans Khmer, Khmer OS Battambang</FontFamily>
+        <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Segoe UI Emoji, pack://application:,,,/Assets/Fonts/#Noto Sans Khmer</FontFamily>
 
         <Style TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
