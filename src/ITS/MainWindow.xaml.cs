@@ -307,10 +307,17 @@ public partial class MainWindow : Window
         LblSubCardMask.Text = L.T("SUBNET / WILDCARD", "SUBNET / WILDCARD");
         LblSubCardRange.Text = L.T("USABLE HOST RANGE", "ចន្លោះ IP ដែលប្រើបាន");
         LblSubCardScope.Text = L.T("SCOPE & BINARY", "ប្រភេទ IP & BINARY");
-        LblRj45Title.Text = L.T("🔌 RJ45 Ethernet Cable Standard (T568B vs T568A)", "🔌 ស្តង់ដារពណ៌ខ្សែ Network RJ45 (T568B និង T568A)");
+        LblRj45Title.Text = L.T("🔌 RJ45 Ethernet Visual Wiring Diagram (T568B vs T568A)", "🔌 គំនូសតាងពណ៌ខ្សែ Network RJ45 ជាក់ស្ដែង (T568B និង T568A)");
+        TxtRj45HoldGuide.Text = L.T(
+            "👁️ Hold RJ45 Plug: Gold Pins facing YOU (clip on back) • Count 1 → 8 Left to Right",
+            "👁️ កាន់ក្បាល RJ45 បែរជើងទង់ដែងពណ៌មាសមកមុខ (គន្លឹះកិបនៅខាងក្រោយ) • រាប់ 1 → 8 ពីឆ្វេងទៅស្តាំ");
+        LblT568BHeader.Text = L.T("T568B — Standard (PC / Switch / Router / PoE Camera)", "ស្តង់ដារ T568B (PC / Switch / Router / កាមេរ៉ា CCTV)");
+        TxtT568BBadge.Text = L.T("★ STANDARD 99%", "★ ប្រើទូទៅ 99%");
+        LblT568AHeader.Text = L.T("T568A — Crossover Opposite End (Swap 1-2 & 3-6)", "ស្តង់ដារ T568A (ប្តូរជើង 1-2 និង 3-6 ជាមួយ B)");
+        TxtT568ABadge.Text = L.T("CROSSOVER", "គូខ្សែខ្វែង");
         TxtRj45Body.Text = L.T(
-            "T568B (Standard PC ↔ Switch / Router / CCTV):\n1: White/Orange | 2: Orange | 3: White/Green | 4: Blue\n5: White/Blue | 6: Green | 7: White/Brown | 8: Brown\n\nT568A (Pins 1-2 & 3-6 swapped vs B):\n1: White/Green | 2: Green | 3: White/Orange | 4: Blue\n5: White/Blue | 6: Orange | 7: White/Brown | 8: Brown\n\n💡 Straight-Through = B↔B (or A↔A) | Crossover = A↔B | Cat5e/Cat6 max = 100m",
-            "ស្តង់ដារ T568B (ប្រើទូទៅសម្រាប់ PC ↔ Switch / Router / កាមេរ៉ា)៖\n១: ស-ទឹកក្រូច  |  ២: ទឹកក្រូច  |  ៣: ស-បៃតង  |  ៤: ខៀវ\n៥: ស-ខៀវ    |  ៦: បៃតង    |  ៧: ស-ត្នោត  |  ៨: ត្នោត\n\nស្តង់ដារ T568A (ប្តូរជើង ១-២ និង ៣-៦ ជាមួយ B)៖\n១: ស-បៃតង | ២: បៃតង | ៣: ស-ទឹកក្រូច | ៤: ខៀវ\n៥: ស-ខៀវ  | ៦: ទឹកក្រូច | ៧: ស-ត្នោត | ៨: ត្នោត\n\n💡 ខ្សែត្រង់ (Straight) = B↔B (ឬ A↔A) | ខ្សែខ្វែង = A↔B | ប្រវែងអតិបរមា = 100 ម៉ែត្រ");
+            "💡 Straight-Through Cable (PC / IP Camera / AP ↔ Switch / Router / NVR): Crimp T568B ↔ T568B on both ends  |  Crossover (Old PC ↔ PC): T568B ↔ T568A\n⚡ Data 100Mbps uses Pins 1, 2 (TX) & 3, 6 (RX) • Gigabit 1000Mbps & PoE use all 8 wires (Pins 4,5 +PoE / 7,8 -PoE) • Max Cat5e/Cat6 length = 100 meters.",
+            "💡 ខ្សែត្រង់ Straight-Through (PC / កាមេរ៉ា / Wi-Fi AP ↔ Switch / Router / NVR)៖ កិប T568B ↔ T568B ទាំងសងខាង  |  ខ្សែខ្វែង Crossover៖ T568B ↔ T568A\n⚡ ទិន្នន័យ 100Mbps ប្រើជើង 1,2 (TX) និង 3,6 (RX) • Gigabit 1000Mbps & ភ្លើងកាមេរ៉ា PoE ប្រើទាំង 8 សរសៃ (4,5 ភ្លើង+ / 7,8 ភ្លើង-) • ប្រវែងអតិបរមា = 100 ម៉ែត្រ។");
         LblOsiTitle.Text = L.T("📚 OSI 7-Layer Troubleshooting & Key Ports", "📚 មូលដ្ឋាន OSI 7-Layer និងលេខ Port សំខាន់ៗ");
         TxtOsiBody.Text = L.T(
             "7. Application: HTTP(80), HTTPS(443), DNS(53), DHCP(67/68), RDP(3389), RTSP(554)\n6. Presentation: TLS/SSL Certificates, Encoding\n5. Session: SMB(445), RPC(135), NetBIOS(139)\n4. Transport: TCP (Reliable) vs UDP (Streaming/DNS/VoIP)\n3. Network: IPv4/IPv6, Router, Subnet, ICMP Ping\n2. Data Link: MAC Address, Switch, VLAN, ARP\n1. Physical: RJ45 Cable, Fiber, Wi-Fi Signal, PoE Power",
@@ -394,6 +401,7 @@ public partial class MainWindow : Window
 
     private void PopulateStaticReferences()
     {
+        PopulateRj45VisualDiagrams();
         string copyLbl = L.T("Copy", "ចម្លង");
         CliCheatListControl.ItemsSource = new List<CliCheatItem>
         {
@@ -1775,6 +1783,78 @@ public partial class MainWindow : Window
         public string Command { get; } = command;
         public string Purpose { get; } = purpose;
         public string CopyLabel { get; } = copyLabel;
+    }
+
+    private void PopulateRj45VisualDiagrams()
+    {
+        SolidColorBrush whiteBase = new(Color.FromRgb(248, 250, 252));
+        SolidColorBrush orange = new(Color.FromRgb(249, 115, 22));
+        SolidColorBrush green = new(Color.FromRgb(22, 163, 74));
+        SolidColorBrush blue = new(Color.FromRgb(37, 99, 235));
+        SolidColorBrush brownStripe = new(Color.FromRgb(146, 64, 14));
+        SolidColorBrush brownSolid = new(Color.FromRgb(120, 53, 15));
+
+        List<Rj45PinVisualItem> t568B =
+        [
+            Rj45PinVisualItem.Striped(1, L.T("W-Org", "ស-ទឹកក្រូច"), "TX+", whiteBase, orange),
+            Rj45PinVisualItem.Solid(2, L.T("Orange", "ទឹកក្រូច"), "TX-", orange),
+            Rj45PinVisualItem.Striped(3, L.T("W-Grn", "ស-បៃតង"), "RX+", whiteBase, green),
+            Rj45PinVisualItem.Solid(4, L.T("Blue", "ខៀវ"), "PoE+", blue),
+            Rj45PinVisualItem.Striped(5, L.T("W-Blu", "ស-ខៀវ"), "PoE+", whiteBase, blue),
+            Rj45PinVisualItem.Solid(6, L.T("Green", "បៃតង"), "RX-", green),
+            Rj45PinVisualItem.Striped(7, L.T("W-Brn", "ស-ត្នោត"), "PoE-", whiteBase, brownStripe),
+            Rj45PinVisualItem.Solid(8, L.T("Brown", "ត្នោត"), "PoE-", brownSolid)
+        ];
+
+        List<Rj45PinVisualItem> t568A =
+        [
+            Rj45PinVisualItem.Striped(1, L.T("W-Grn", "ស-បៃតង"), "TX+", whiteBase, green),
+            Rj45PinVisualItem.Solid(2, L.T("Green", "បៃតង"), "TX-", green),
+            Rj45PinVisualItem.Striped(3, L.T("W-Org", "ស-ទឹកក្រូច"), "RX+", whiteBase, orange),
+            Rj45PinVisualItem.Solid(4, L.T("Blue", "ខៀវ"), "PoE+", blue),
+            Rj45PinVisualItem.Striped(5, L.T("W-Blu", "ស-ខៀវ"), "PoE+", whiteBase, blue),
+            Rj45PinVisualItem.Solid(6, L.T("Orange", "ទឹកក្រូច"), "RX-", orange),
+            Rj45PinVisualItem.Striped(7, L.T("W-Brn", "ស-ត្នោត"), "PoE-", whiteBase, brownStripe),
+            Rj45PinVisualItem.Solid(8, L.T("Brown", "ត្នោត"), "PoE-", brownSolid)
+        ];
+
+        Rj45T568BListControl.ItemsSource = t568B;
+        Rj45T568BLabelsControl.ItemsSource = t568B;
+        Rj45T568AListControl.ItemsSource = t568A;
+        Rj45T568ALabelsControl.ItemsSource = t568A;
+    }
+
+    private sealed class Rj45PinVisualItem
+    {
+        public required string PinNumber { get; init; }
+        public required string ColorLabel { get; init; }
+        public required string SignalRole { get; init; }
+        public required Brush BaseWireBrush { get; init; }
+        public required Brush StripeBrush { get; init; }
+        public required Brush ChipBorder { get; init; }
+        public Visibility StripeVisibility { get; init; }
+
+        public static Rj45PinVisualItem Striped(int pin, string label, string role, Brush white, Brush stripe) => new()
+        {
+            PinNumber = pin.ToString(),
+            ColorLabel = label,
+            SignalRole = role,
+            BaseWireBrush = white,
+            StripeBrush = stripe,
+            ChipBorder = stripe,
+            StripeVisibility = Visibility.Visible
+        };
+
+        public static Rj45PinVisualItem Solid(int pin, string label, string role, Brush color) => new()
+        {
+            PinNumber = pin.ToString(),
+            ColorLabel = label,
+            SignalRole = role,
+            BaseWireBrush = color,
+            StripeBrush = Brushes.Transparent,
+            ChipBorder = color,
+            StripeVisibility = Visibility.Collapsed
+        };
     }
 
     private sealed class StartupDisplayItem(StartupItemInfo source)
