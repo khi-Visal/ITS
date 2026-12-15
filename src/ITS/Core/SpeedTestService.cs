@@ -97,6 +97,19 @@ public static class SpeedTestService
             // 3. Steady-State Download Speed (streams up to ~6.5s, skipping first 1.5s ISP burst/slow-start)
             progress?.Report(L.T("Testing Download Speed (steady-state 6s)...", "កំពុងវាស់ល្បឿន Download (6 វិនាទី)..."));
             double downMbps = await MeasureSteadyDownloadMbpsAsync(progress, ct);
+            if (downMbps <= 0)
+            {
+                return new SpeedTestResult
+                {
+                    Success = false,
+                    PingMs = avgPing,
+                    JitterMs = jitter,
+                    PublicIp = pubIp,
+                    Isp = isp,
+                    Location = string.IsNullOrWhiteSpace(loc) ? "-" : loc,
+                    Error = L.T("Download stream timed out or was blocked.", "ការទាញយកទិន្នន័យតេស្តត្រូវបានកាត់ផ្តាច់ ឬរាំងខ្ទប់។")
+                };
+            }
 
             // 4. Steady-State Upload Speed (warm-up + adaptive chunk upload over ~5.5s)
             progress?.Report(L.T("Testing Upload Speed (steady-state 5s)...", "កំពុងវាស់ល្បឿន Upload (5 វិនាទី)..."));
@@ -227,8 +240,9 @@ public static class SpeedTestService
         }
 
         sw.Stop();
-        return sw.Elapsed.TotalSeconds > 0
-            ? Math.Round((ackedBytes * 8.0 / 1_000_000.0) / sw.Elapsed.TotalSeconds, 2)
-            : Math.Round(warmMbps, 2);
+        if (ackedBytes == 0 || sw.Elapsed.TotalSeconds <= 0)
+            return Math.Round(warmMbps, 2);
+
+        return Math.Round((ackedBytes * 8.0 / 1_000_000.0) / sw.Elapsed.TotalSeconds, 2);
     }
 }

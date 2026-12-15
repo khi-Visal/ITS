@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -72,59 +74,79 @@ public sealed class DiagnosticEngine
     private static async Task InspectSystemAndHardwareAsync(SystemSnapshot snapshot, List<DiagnosticIssue> issues, CancellationToken ct)
     {
         const string ps = """
-            $os = Get-CimInstance Win32_OperatingSystem
-            $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-            $cs = Get-CimInstance Win32_ComputerSystem | Select-Object -First 1
-            $bios = Get-CimInstance Win32_BIOS | Select-Object -First 1
-            $gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name })
-            $bat = Get-CimInstance Win32_Battery | Select-Object -First 1
-            $errDev = @(Get-CimInstance Win32_PnPEntity -Filter "ConfigManagerErrorCode != 0" | Select-Object -First 8 -ExpandProperty Name)
-            $lic = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID = '55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" | Select-Object -First 1 Name, LicenseStatus, PartialProductKey
+            $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+            $cpu = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1
+            $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue | Select-Object -First 1
+            $bios = Get-CimInstance Win32_BIOS -ErrorAction SilentlyContinue | Select-Object -First 1
+            $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Name) } | ForEach-Object { $_.Name.Trim() })
+            $bat = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
+            $errDev = @(Get-CimInstance Win32_PnPEntity -Filter "ConfigManagerErrorCode != 0" -ErrorAction SilentlyContinue | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Name) } | Select-Object -First 8 -ExpandProperty Name)
+            $lic = $null
+            try {
+                $lic = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID = '55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" -ErrorAction SilentlyContinue |
+                    Select-Object -First 1 Name, LicenseStatus, PartialProductKey
+            } catch {}
+
             $bl = $null
-            try { $bl = (New-Object -ComObject Shell.Application).NameSpace($env:SystemDrive + '\').Self.ExtendedProperty('System.Volume.BitLockerProtection') } catch {}
+            try {
+                $ev = Get-CimInstance -Namespace 'root\cimv2\security\microsoftvolumeencryption' -ClassName 'Win32_EncryptableVolume' -Filter "DriveLetter = '$($env:SystemDrive)'" -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($ev) {
+                    $bl = switch ([int]$ev.ProtectionStatus) {
+                        1 { 1 }
+                        0 { 2 }
+                        2 { 6 }
+                        default { -1 }
+                    }
+                }
+            } catch {}
+            if ($null -eq $bl -and [Environment]::UserInteractive) {
+                try { $bl = (New-Object -ComObject Shell.Application).NameSpace($env:SystemDrive + '\').Self.ExtendedProperty('System.Volume.BitLockerProtection') } catch {}
+            }
+
             [PSCustomObject]@{
-                OsCaption = $os.Caption
-                OsBuild = "$($os.Version) (Build $($os.BuildNumber))"
-                TotalRamGb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
-                FreeRamGb = [math]::Round($os.FreePhysicalMemory / 1MB, 2)
-                CpuName = $cpu.Name.Trim()
-                CpuLoad = [int]$cpu.LoadPercentage
-                Manufacturer = if ($cs.Manufacturer) { $cs.Manufacturer.Trim() } else { "-" }
-                Model = if ($cs.Model) { $cs.Model.Trim() } else { "-" }
-                SerialNumber = if ($bios.SerialNumber) { $bios.SerialNumber.Trim() } else { "-" }
-                BiosVersion = if ($bios.SMBIOSBIOSVersion) { $bios.SMBIOSBIOSVersion.Trim() } else { "-" }
+                OsCaption = if ($os -and -not [string]::IsNullOrWhiteSpace($os.Caption)) { $os.Caption.Trim() } else { [Environment]::OSVersion.VersionString }
+                OsBuild = if ($os) { "$($os.Version) (Build $($os.BuildNumber))" } else { [Environment]::OSVersion.Version.ToString() }
+                TotalRamGb = if ($os) { [math]::Round($os.TotalVisibleMemorySize / 1MB, 2) } else { 0 }
+                FreeRamGb = if ($os) { [math]::Round($os.FreePhysicalMemory / 1MB, 2) } else { 0 }
+                CpuName = if ($cpu -and -not [string]::IsNullOrWhiteSpace($cpu.Name)) { $cpu.Name.Trim() } else { "Windows CPU" }
+                CpuLoad = if ($cpu -and $null -ne $cpu.LoadPercentage) { [int]$cpu.LoadPercentage } else { 0 }
+                Manufacturer = if ($cs -and -not [string]::IsNullOrWhiteSpace($cs.Manufacturer)) { $cs.Manufacturer.Trim() } else { "-" }
+                Model = if ($cs -and -not [string]::IsNullOrWhiteSpace($cs.Model)) { $cs.Model.Trim() } else { "-" }
+                SerialNumber = if ($bios -and -not [string]::IsNullOrWhiteSpace($bios.SerialNumber)) { $bios.SerialNumber.Trim() } else { "-" }
+                BiosVersion = if ($bios -and -not [string]::IsNullOrWhiteSpace($bios.SMBIOSBIOSVersion)) { $bios.SMBIOSBIOSVersion.Trim() } else { "-" }
                 GpuSummary = if ($gpus.Count -gt 0) { ($gpus -join ' | ') } else { "-" }
                 Battery = if ($bat) { "$($bat.EstimatedChargeRemaining)% (Status $($bat.BatteryStatus))" } else { "AC / Desktop" }
-                LicenseStatus = if ($lic) { [int]$lic.LicenseStatus } else { -1 }
-                PartialKey = if ($lic) { $lic.PartialProductKey } else { "" }
+                LicenseStatus = if ($lic -and $null -ne $lic.LicenseStatus) { [int]$lic.LicenseStatus } else { -1 }
+                PartialKey = if ($lic -and $lic.PartialProductKey) { "$($lic.PartialProductKey)" } else { "" }
                 BitLocker = if ($null -ne $bl) { [int]$bl } else { -1 }
                 ProblemDevices = $errDev
             } | ConvertTo-Json -Compress
             """;
 
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 22000, ct);
+        var (_, output) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 35000, ct);
         bool unlicensed = false;
         try
         {
-            if (!string.IsNullOrWhiteSpace(output))
+            if (CommandRunner.TryParseJson(output, out JsonDocument? parsedDoc) && parsedDoc != null)
             {
-                using JsonDocument doc = JsonDocument.Parse(output);
+                using JsonDocument doc = parsedDoc;
                 var root = doc.RootElement;
-                snapshot.OsCaption = root.GetProperty("OsCaption").GetString() ?? snapshot.OsCaption;
-                snapshot.OsBuild = root.GetProperty("OsBuild").GetString() ?? snapshot.OsBuild;
-                snapshot.RamTotalGb = root.GetProperty("TotalRamGb").GetDouble();
-                double freeRam = root.GetProperty("FreeRamGb").GetDouble();
+                snapshot.OsCaption = root.TryGetProperty("OsCaption", out var osCap) ? (osCap.GetString() ?? snapshot.OsCaption) : snapshot.OsCaption;
+                snapshot.OsBuild = root.TryGetProperty("OsBuild", out var osBld) ? (osBld.GetString() ?? snapshot.OsBuild) : snapshot.OsBuild;
+                if (root.TryGetProperty("TotalRamGb", out var totRam) && totRam.TryGetDouble(out double totGb))
+                    snapshot.RamTotalGb = totGb;
+                double freeRam = root.TryGetProperty("FreeRamGb", out var fRam) && fRam.TryGetDouble(out double frGb) ? frGb : 0;
                 snapshot.RamUsedGb = Math.Max(0, Math.Round(snapshot.RamTotalGb - freeRam, 2));
-                snapshot.CpuName = root.GetProperty("CpuName").GetString() ?? "Unknown CPU";
-                snapshot.CpuLoadPercent = root.GetProperty("CpuLoad").GetInt32();
-                snapshot.Manufacturer = root.GetProperty("Manufacturer").GetString() ?? "-";
-                snapshot.DeviceModel = root.GetProperty("Model").GetString() ?? "-";
-                snapshot.SerialNumber = root.GetProperty("SerialNumber").GetString() ?? "-";
-                snapshot.BiosVersion = root.GetProperty("BiosVersion").GetString() ?? "-";
-                snapshot.GpuSummary = root.GetProperty("GpuSummary").GetString() ?? "-";
-                snapshot.BatterySummary = root.GetProperty("Battery").GetString() ?? "AC / Desktop";
+                snapshot.CpuName = root.TryGetProperty("CpuName", out var cpuEl) ? (cpuEl.GetString() ?? "Unknown CPU") : "Unknown CPU";
+                snapshot.CpuLoadPercent = root.TryGetProperty("CpuLoad", out var ldEl) && ldEl.TryGetInt32(out int loadVal) ? loadVal : 0;
+                snapshot.Manufacturer = root.TryGetProperty("Manufacturer", out var mfgEl) ? (mfgEl.GetString() ?? "-") : "-";
+                snapshot.DeviceModel = root.TryGetProperty("Model", out var modEl) ? (modEl.GetString() ?? "-") : "-";
+                snapshot.SerialNumber = root.TryGetProperty("SerialNumber", out var snEl) ? (snEl.GetString() ?? "-") : "-";
+                snapshot.BiosVersion = root.TryGetProperty("BiosVersion", out var bvEl) ? (bvEl.GetString() ?? "-") : "-";
+                snapshot.GpuSummary = root.TryGetProperty("GpuSummary", out var gpuEl) ? (gpuEl.GetString() ?? "-") : "-";
+                snapshot.BatterySummary = root.TryGetProperty("Battery", out var batEl) ? (batEl.GetString() ?? "AC / Desktop") : "AC / Desktop";
 
-                int licStatus = root.TryGetProperty("LicenseStatus", out var lsEl) ? lsEl.GetInt32() : -1;
+                int licStatus = root.TryGetProperty("LicenseStatus", out var lsEl) && lsEl.TryGetInt32(out int lsVal) ? lsVal : -1;
                 string pKey = root.TryGetProperty("PartialKey", out var pkEl) ? (pkEl.GetString() ?? "") : "";
                 snapshot.WindowsLicenseStatus = licStatus switch
                 {
@@ -135,7 +157,7 @@ public sealed class DiagnosticEngine
                 };
                 if (licStatus is 0 or 2 or 3 or 5) unlicensed = true;
 
-                int blCode = root.TryGetProperty("BitLocker", out var blEl) ? blEl.GetInt32() : -1;
+                int blCode = root.TryGetProperty("BitLocker", out var blEl) && blEl.TryGetInt32(out int blVal) ? blVal : -1;
                 snapshot.BitLockerStatus = blCode switch
                 {
                     1 => "Encrypted (ON)",
@@ -165,6 +187,17 @@ public sealed class DiagnosticEngine
             }
         }
         catch { }
+
+        if (snapshot.WindowsLicenseStatus == "Checking...")
+            snapshot.WindowsLicenseStatus = "Unknown";
+        if (snapshot.BitLockerStatus == "Checking...")
+            snapshot.BitLockerStatus = "Unavailable";
+        if (snapshot.CpuName == "Detecting...")
+            snapshot.CpuName = Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER") ?? "Windows CPU";
+        if (string.IsNullOrWhiteSpace(snapshot.SerialNumber))
+            snapshot.SerialNumber = "-";
+        if (string.IsNullOrWhiteSpace(snapshot.DeviceModel))
+            snapshot.DeviceModel = "-";
 
         if (unlicensed)
         {
@@ -530,36 +563,122 @@ public sealed class DiagnosticEngine
         catch { }
     }
 
+    [DllImport("iphlpapi.dll", SetLastError = true)]
+    private static extern uint GetExtendedTcpTable(
+        nint pTcpTable,
+        ref int pdwSize,
+        [MarshalAs(UnmanagedType.Bool)] bool bOrder,
+        int ulAf,
+        int tableClass,
+        uint reserved);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MIB_TCPROW_OWNER_PID
+    {
+        public uint dwState;
+        public uint dwLocalAddr;
+        public uint dwLocalPort;
+        public uint dwRemoteAddr;
+        public uint dwRemotePort;
+        public uint dwOwningPid;
+    }
+
+    private static List<ListeningPortInfo> GetNativeListeningTcpPorts()
+    {
+        List<ListeningPortInfo> ports = [];
+        const int AfInet = 2;
+        const int TcpTableOwnerPidListener = 3;
+
+        Dictionary<int, string> procMap = new()
+        {
+            [0] = "Idle",
+            [4] = "System"
+        };
+        foreach (Process p in Process.GetProcesses())
+        {
+            try { procMap[p.Id] = p.ProcessName; }
+            catch { }
+            finally { p.Dispose(); }
+        }
+
+        int size = 0;
+        _ = GetExtendedTcpTable(nint.Zero, ref size, true, AfInet, TcpTableOwnerPidListener, 0);
+        if (size <= 0) return ports;
+
+        nint buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            if (GetExtendedTcpTable(buffer, ref size, true, AfInet, TcpTableOwnerPidListener, 0) != 0)
+                return ports;
+
+            int numEntries = Marshal.ReadInt32(buffer);
+            nint rowPtr = nint.Add(buffer, 4);
+            int rowSize = Marshal.SizeOf<MIB_TCPROW_OWNER_PID>();
+
+            for (int i = 0; i < numEntries; i++)
+            {
+                MIB_TCPROW_OWNER_PID row = Marshal.PtrToStructure<MIB_TCPROW_OWNER_PID>(rowPtr);
+                rowPtr = nint.Add(rowPtr, rowSize);
+
+                int port = (int)(((row.dwLocalPort & 0xFF) << 8) | ((row.dwLocalPort >> 8) & 0xFF));
+                if (port <= 0) continue;
+
+                string addr = new IPAddress(BitConverter.GetBytes(row.dwLocalAddr)).ToString();
+                int pid = (int)row.dwOwningPid;
+                string procName = procMap.TryGetValue(pid, out string? name) && !string.IsNullOrWhiteSpace(name)
+                    ? name
+                    : "System";
+
+                ports.Add(CreatePortInfo(port, addr, procName, pid));
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+
+        return ports;
+    }
+
     private static async Task PopulateListeningPortsAsync(SystemSnapshot snapshot, CancellationToken ct)
     {
         try
         {
-            const string ps = """
-                $pMap = @{}
-                Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $pMap[$_.Id] = $_.ProcessName }
-                @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-                    Where-Object { $_.LocalAddress -notmatch ':' } |
-                    Select-Object LocalAddress, LocalPort, OwningProcess, @{N='Proc';E={ if ($pMap.ContainsKey([int]$_.OwningProcess)) { $pMap[[int]$_.OwningProcess] } else { 'System' } }}) |
-                    ConvertTo-Json -Compress
-                """;
-            var (_, jsonOut) = await CommandRunner.RunPowerShellAsync(ps, 12000, ct);
-            if (!string.IsNullOrWhiteSpace(jsonOut))
-            {
-                using JsonDocument doc = JsonDocument.Parse(jsonOut);
-                if (doc.RootElement.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var el in doc.RootElement.EnumerateArray())
-                        AddPortItem(el, snapshot.ListeningPorts);
-                }
-                else if (doc.RootElement.ValueKind == JsonValueKind.Object)
-                {
-                    AddPortItem(doc.RootElement, snapshot.ListeningPorts);
-                }
-            }
+            snapshot.ListeningPorts.AddRange(GetNativeListeningTcpPorts());
         }
         catch { }
 
-        // Fallback if PowerShell Get-NetTCPConnection returned nothing
+        if (snapshot.ListeningPorts.Count == 0)
+        {
+            try
+            {
+                const string ps = """
+                    $pMap = @{}
+                    Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $pMap[$_.Id] = $_.ProcessName }
+                    @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+                        Where-Object { $_.LocalAddress -notmatch ':' } |
+                        Select-Object LocalAddress, LocalPort, OwningProcess, @{N='Proc';E={ if ($pMap.ContainsKey([int]$_.OwningProcess)) { $pMap[[int]$_.OwningProcess] } else { 'System' } }}) |
+                        ConvertTo-Json -Compress
+                    """;
+                var (_, jsonOut) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 20000, ct);
+                if (CommandRunner.TryParseJson(jsonOut, out JsonDocument? parsedDoc) && parsedDoc != null)
+                {
+                    using JsonDocument doc = parsedDoc;
+                    if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var el in doc.RootElement.EnumerateArray())
+                            AddPortItem(el, snapshot.ListeningPorts);
+                    }
+                    else if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                    {
+                        AddPortItem(doc.RootElement, snapshot.ListeningPorts);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        // Last-resort fallback if both Win32 table and PowerShell returned nothing
         if (snapshot.ListeningPorts.Count == 0)
         {
             try
@@ -649,14 +768,14 @@ public sealed class DiagnosticEngine
         try
         {
             const string storPs = """
-                $pd = @(Get-PhysicalDisk | Select-Object DeviceId, HealthStatus, MediaType)
-                $vol = @(Get-Volume | Where-Object { $_.DriveLetter } | Select-Object DriveLetter, HealthStatus, OperationalStatus)
+                $pd = @(Get-PhysicalDisk -ErrorAction SilentlyContinue | Select-Object DeviceId, HealthStatus, MediaType)
+                $vol = @(Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter } | Select-Object DriveLetter, HealthStatus, OperationalStatus)
                 [PSCustomObject]@{ Disks = $pd; Volumes = $vol } | ConvertTo-Json -Compress
                 """;
-            var (_, outStor) = await CommandRunner.RunPowerShellAsync(storPs, 15000, ct);
-            if (!string.IsNullOrWhiteSpace(outStor))
+            var (_, outStor) = await CommandRunner.RunPowerShellCleanJsonAsync(storPs, 25000, ct);
+            if (CommandRunner.TryParseJson(outStor, out JsonDocument? parsedStor) && parsedStor != null)
             {
-                using JsonDocument doc = JsonDocument.Parse(outStor);
+                using JsonDocument doc = parsedStor;
                 if (doc.RootElement.TryGetProperty("Disks", out var dArr) && dArr.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var el in dArr.EnumerateArray()) AddDiskSmart(el, diskSmart);
@@ -835,12 +954,12 @@ public sealed class DiagnosticEngine
             } | ConvertTo-Json -Compress
             """;
 
-        var (_, secOut) = await CommandRunner.RunPowerShellAsync(secPs, 15000, ct);
+        var (_, secOut) = await CommandRunner.RunPowerShellCleanJsonAsync(secPs, 25000, ct);
         try
         {
-            if (!string.IsNullOrWhiteSpace(secOut))
+            if (CommandRunner.TryParseJson(secOut, out JsonDocument? parsedSec) && parsedSec != null)
             {
-                using JsonDocument doc = JsonDocument.Parse(secOut);
+                using JsonDocument doc = parsedSec;
                 var root = doc.RootElement;
                 if (root.TryGetProperty("DefenderOk", out var defEl) && defEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 {
@@ -904,6 +1023,11 @@ public sealed class DiagnosticEngine
             }
         }
         catch { }
+
+        if (snapshot.DefenderNote == "Checking...")
+            snapshot.DefenderNote = "Managed / Unavailable";
+        if (snapshot.FirewallStatus == "Checking...")
+            snapshot.FirewallStatus = "Unknown";
 
         ScanStartupHive(Registry.CurrentUser, "HKCU", @"Software\Microsoft\Windows\CurrentVersion\Run", snapshot);
         ScanStartupHive(Registry.LocalMachine, "HKLM", @"Software\Microsoft\Windows\CurrentVersion\Run", snapshot);
@@ -1032,12 +1156,12 @@ public sealed class DiagnosticEngine
             } | ConvertTo-Json -Depth 4 -Compress
             """;
 
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 20000, ct);
+        var (_, output) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 30000, ct);
         try
         {
-            if (!string.IsNullOrWhiteSpace(output))
+            if (CommandRunner.TryParseJson(output, out JsonDocument? parsedEv) && parsedEv != null)
             {
-                using JsonDocument doc = JsonDocument.Parse(output);
+                using JsonDocument doc = parsedEv;
                 var root = doc.RootElement;
 
                 int sysSerious = root.TryGetProperty("SysSeriousCount", out var scEl) ? scEl.GetInt32() : 0;

@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
+using System.Text.Json;
 
 namespace ITS.Core;
 
@@ -66,7 +67,8 @@ public static class CommandRunner
         string arguments,
         int timeoutMs = 45000,
         CancellationToken ct = default,
-        Encoding? encoding = null)
+        Encoding? encoding = null,
+        bool captureStderr = true)
     {
         Encoding enc = encoding ?? Encoding.UTF8;
         using Process process = new()
@@ -92,7 +94,7 @@ public static class CommandRunner
         };
         process.ErrorDataReceived += (_, e) =>
         {
-            if (e.Data != null)
+            if (captureStderr && e.Data != null)
                 sb.AppendLine(e.Data.Replace("\0", ""));
         };
 
@@ -127,7 +129,70 @@ public static class CommandRunner
             $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
             timeoutMs,
             ct,
-            Encoding.UTF8);
+            Encoding.UTF8,
+            captureStderr: true);
+    }
+
+    /// <summary>
+    /// Executes PowerShell for JSON telemetry queries without polluting stdout with non-terminating warnings/stderr.
+    /// </summary>
+    public static Task<(int ExitCode, string Output)> RunPowerShellCleanJsonAsync(
+        string script,
+        int timeoutMs = 35000,
+        CancellationToken ct = default)
+    {
+        string wrapped =
+            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
+            "$ProgressPreference = 'SilentlyContinue'; " +
+            "$ErrorActionPreference = 'SilentlyContinue'; " +
+            "$WarningPreference = 'SilentlyContinue'; " +
+            "$VerbosePreference = 'SilentlyContinue'; " +
+            "$InformationPreference = 'SilentlyContinue'; " +
+            script;
+        string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(wrapped));
+        return RunProcessAsync(
+            "powershell.exe",
+            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+            timeoutMs,
+            ct,
+            Encoding.UTF8,
+            captureStderr: false);
+    }
+
+    /// <summary>
+    /// Extracts and parses the JSON object/array payload even if stray text preceded or followed it.
+    /// </summary>
+    public static bool TryParseJson(string? raw, out JsonDocument? doc)
+    {
+        doc = null;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+
+        string trimmed = raw.Trim();
+        try
+        {
+            doc = JsonDocument.Parse(trimmed);
+            return true;
+        }
+        catch { }
+
+        int firstObj = trimmed.IndexOf('{');
+        int firstArr = trimmed.IndexOf('[');
+        int start = (firstObj >= 0 && firstArr >= 0) ? Math.Min(firstObj, firstArr) : Math.Max(firstObj, firstArr);
+        if (start < 0) return false;
+
+        char endChar = trimmed[start] == '{' ? '}' : ']';
+        int end = trimmed.LastIndexOf(endChar);
+        if (end <= start) return false;
+
+        try
+        {
+            doc = JsonDocument.Parse(trimmed.Substring(start, end - start + 1));
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>

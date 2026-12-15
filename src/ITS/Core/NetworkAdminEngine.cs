@@ -372,11 +372,22 @@ public static class NetworkAdminEngine
         };
 
         string ps = $"Resolve-DnsName -Name '{safeDomain}' -Type {safeType} -ErrorAction Stop | Format-Table -AutoSize | Out-String -Width 140";
-        var (code, output) = await CommandRunner.RunPowerShellAsync(ps, 12000, ct);
+        var (code, output) = await CommandRunner.RunPowerShellAsync(ps, 20000, ct);
         if (code == 0 && !string.IsNullOrWhiteSpace(output))
             return output;
 
-        var (_, nslookup) = await CommandRunner.RunProcessAsync("nslookup.exe", $"-type={safeType} {safeDomain}", 12000, ct);
+        var (_, nslookup) = await CommandRunner.RunProcessAsync("nslookup.exe", $"-type={safeType} {safeDomain}", 15000, ct);
+        if (!string.IsNullOrWhiteSpace(nslookup) && nslookup.Contains(safeDomain, StringComparison.OrdinalIgnoreCase))
+            return nslookup;
+
+        try
+        {
+            var addrs = await Dns.GetHostAddressesAsync(safeDomain, ct);
+            if (addrs.Length > 0)
+                return $"{safeDomain} ({safeType}):\n" + string.Join("\n", addrs.Select(a => $"  {a}"));
+        }
+        catch { }
+
         return string.IsNullOrWhiteSpace(nslookup) ? output : nslookup;
     }
 

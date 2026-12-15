@@ -608,7 +608,16 @@ public static class RepairEngine
 
     private static async Task<ActionExecutionResult> FlushDnsAsync(CancellationToken ct)
     {
-        var (code, out1) = await CommandRunner.RunPowerShellAsync("Clear-DnsClientCache -ErrorAction Stop; Write-Output 'DNS Client Cache cleared cleanly.'", 15000, ct);
+        const string ps = """
+            try {
+                Clear-DnsClientCache -ErrorAction Stop
+                Write-Output 'DNS Client Cache cleared cleanly.'
+            } catch {
+                ipconfig.exe /flushdns
+                if ($LASTEXITCODE -ne 0) { throw }
+            }
+            """;
+        var (code, out1) = await CommandRunner.RunPowerShellAsync(ps, 15000, ct);
         string log = out1;
         if (CommandRunner.IsAdministrator())
         {

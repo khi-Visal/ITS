@@ -41,11 +41,11 @@ public static class DesktopEngineerEngine
             } | ConvertTo-Json -Depth 4 -Compress
             """;
 
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 15000, ct);
+        var (_, output) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 25000, ct);
         try
         {
-            if (string.IsNullOrWhiteSpace(output)) return info;
-            using JsonDocument doc = JsonDocument.Parse(output);
+            if (!CommandRunner.TryParseJson(output, out JsonDocument? parsedDoc) || parsedDoc == null) return info;
+            using JsonDocument doc = parsedDoc;
             var root = doc.RootElement;
 
             bool isDom = root.TryGetProperty("PartOfDomain", out var dEl) && dEl.GetBoolean();
@@ -166,12 +166,12 @@ public static class DesktopEngineerEngine
     public static async Task<List<ServiceStatusInfo>> GetWindowsServicesAsync(string? filter = null, CancellationToken ct = default)
     {
         List<ServiceStatusInfo> list = [];
-        const string ps = "Get-Service | Select-Object Name, DisplayName, @{N='Status';E={$_.Status.ToString()}}, @{N='StartType';E={$_.StartType.ToString()}} | ConvertTo-Json -Compress";
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 15000, ct);
+        const string ps = "Get-Service -ErrorAction SilentlyContinue | Select-Object Name, DisplayName, @{N='Status';E={$_.Status.ToString()}}, @{N='StartType';E={$_.StartType.ToString()}} | ConvertTo-Json -Compress";
+        var (_, output) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 25000, ct);
         try
         {
-            if (string.IsNullOrWhiteSpace(output)) return list;
-            using JsonDocument doc = JsonDocument.Parse(output);
+            if (!CommandRunner.TryParseJson(output, out JsonDocument? parsedDoc) || parsedDoc == null) return list;
+            using JsonDocument doc = parsedDoc;
             if (doc.RootElement.ValueKind == JsonValueKind.Array)
             {
                 foreach (var el in doc.RootElement.EnumerateArray())
