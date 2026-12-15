@@ -193,7 +193,7 @@ public partial class MainWindow : Window
         BtnHubOneDrive.Content = L.T("☁️ Reset OneDrive", "☁️ កែ OneDrive គាំង");
         BtnHubClipScrub.Content = L.T("✨ Scrub Clipboard", "✨ លុប Password ក្នុង Copy");
         BtnHubSpeed.Content = L.T("🚀 Speed Test", "🚀 វាស់ល្បឿន Net");
-        BtnAutoFixSafe.Content = L.T("✨ Auto-Fix Safe Issues", "✨ ជួសជុលបញ្ហាសុវត្ថិភាពទាំងអស់");
+        BtnAutoFixSafe.Content = L.T("⚡ Auto-Fix Safe Items", "⚡ ជួសជុលសុវត្ថិភាពទាំងអស់");
         LblRepairsHeader.Text = L.T("IT Technician Repair Toolkit (Guarded Against Data Loss)", "ឧបករណ៍ជួសជុល IT (ការពារមិនឱ្យបាត់បង់ឯកសារ)");
         BtnCatAll.Content = L.T("All", "ទាំងអស់");
         BtnCatSystem.Content = L.T("System", "ប្រព័ន្ធ Windows");
@@ -452,6 +452,7 @@ public partial class MainWindow : Window
         BtnScanNow.IsEnabled = !busy;
         BtnRunSpeedTest.IsEnabled = !busy;
         BtnAutoFixSafe.IsEnabled = !busy;
+        IssuesListControl.IsEnabled = !busy;
         BtnScanLan.IsEnabled = !busy;
         BtnScanCctv.IsEnabled = !busy;
         ProgressBanner.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -578,31 +579,98 @@ public partial class MainWindow : Window
         TxtKpiDefender.Text = TranslateDefender(snap.DefenderNote);
         TxtKpiSerial.Text = $"S/N: {snap.SerialNumber}";
 
-        int actionable = issues.Count(i => i.Severity is IssueSeverity.Critical or IssueSeverity.Warning);
-        TxtFindingsCount.Text = L.T($"{actionable} priority issue(s) • {issues.Count} total", $"បញ្ហាអាទិភាព {actionable} • សរុប {issues.Count}");
+        int critCount = issues.Count(i => i.Severity == IssueSeverity.Critical);
+        int warnCount = issues.Count(i => i.Severity == IssueSeverity.Warning);
+        int infoCount = issues.Count(i => i.Severity == IssueSeverity.Info);
+        int okCount = issues.Count(i => i.Severity == IssueSeverity.Ok);
 
-        bool hasSafeFixes = GetPendingSafeIssueFixIds().Count > 0;
-        BtnAutoFixSafe.Visibility = hasSafeFixes ? Visibility.Visible : Visibility.Collapsed;
+        BdSumCrit.Visibility = critCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TxtSumCrit.Text = L.T($"● {critCount} Critical", $"● ធ្ងន់ធ្ងរ {critCount}");
 
-        IssuesListControl.ItemsSource = issues.Select(i => new IssueDisplayItem
+        BdSumWarn.Visibility = warnCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TxtSumWarn.Text = L.T($"● {warnCount} Attention", $"● គួរពិនិត្យ {warnCount}");
+
+        BdSumInfo.Visibility = infoCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TxtSumInfo.Text = L.T($"● {infoCount} Notice", $"● ព័ត៌មាន {infoCount}");
+
+        BdSumOk.Visibility = (critCount == 0 && warnCount == 0 && infoCount == 0 && okCount > 0)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        TxtSumOk.Text = L.T("✔ All Systems Healthy", "✔ ប្រព័ន្ធល្អប្រសើរ");
+
+        var pendingSafeIds = GetPendingSafeIssueFixIds();
+        BtnAutoFixSafe.Visibility = pendingSafeIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (pendingSafeIds.Count > 0)
         {
-            SeverityText = L.SeverityLabel(i.Severity),
-            SeverityBrush = i.Severity switch
+            BtnAutoFixSafe.Content = L.T(
+                $"⚡ Auto-Fix Safe Items ({pendingSafeIds.Count})",
+                $"⚡ ជួសជុលសុវត្ថិភាពទាំងអស់ ({pendingSafeIds.Count})");
+        }
+
+        Style emeraldBtnStyle = (Style)FindResource("EmeraldActionButtonStyle");
+        Style adminBtnStyle = (Style)FindResource("AdminActionButtonStyle");
+        Style inspectBtnStyle = (Style)FindResource("InspectActionButtonStyle");
+
+        IssuesListControl.ItemsSource = issues.Select(i =>
+        {
+            string actionId = i.FixActionId ?? "";
+            FixAction? catalogFix = string.IsNullOrWhiteSpace(actionId) || actionId.StartsWith("nav:", StringComparison.OrdinalIgnoreCase)
+                ? null
+                : RepairEngine.FindById(actionId);
+            bool isInspectMode = actionId.StartsWith("nav:", StringComparison.OrdinalIgnoreCase) || catalogFix?.RiskLevel == FixRiskLevel.ReadOnly;
+            bool needsAdminPrompt = !isInspectMode && i.RequiresAdmin && !snap.IsAdmin;
+
+            return new IssueDisplayItem
             {
-                IssueSeverity.Critical => new SolidColorBrush(Color.FromRgb(220, 38, 38)),
-                IssueSeverity.Warning => new SolidColorBrush(Color.FromRgb(217, 119, 6)),
-                IssueSeverity.Ok => new SolidColorBrush(Color.FromRgb(5, 150, 105)),
-                _ => new SolidColorBrush(Color.FromRgb(37, 99, 235))
-            },
-            Title = L.Current == AppLanguage.Kh ? i.TitleKh : i.TitleEn,
-            SpecialistTag = $"[{L.SpecialistName(i.Specialist)}]",
-            Detail = L.Current == AppLanguage.Kh ? i.DetailKh : i.DetailEn,
-            Recommendation = $"💡 {L.T("Action", "ដំណោះស្រាយ")}: {(L.Current == AppLanguage.Kh ? i.RecommendationKh : i.RecommendationEn)}",
-            FixActionId = i.FixActionId ?? "",
-            FixButtonVisibility = string.IsNullOrWhiteSpace(i.FixActionId) ? Visibility.Collapsed : Visibility.Visible,
-            FixButtonLabel = i.RequiresAdmin && !snap.IsAdmin
-                ? L.T("Fix (Admin)", "ជួសជុល (Admin)")
-                : L.T("Fix Safely", "ជួសជុលដោយសុវត្ថិភាព")
+                SeverityText = L.SeverityLabel(i.Severity),
+                SeverityBrush = i.Severity switch
+                {
+                    IssueSeverity.Critical => new SolidColorBrush(Color.FromRgb(220, 38, 38)),
+                    IssueSeverity.Warning => new SolidColorBrush(Color.FromRgb(217, 119, 6)),
+                    IssueSeverity.Ok => new SolidColorBrush(Color.FromRgb(5, 150, 105)),
+                    _ => new SolidColorBrush(Color.FromRgb(37, 99, 235))
+                },
+                CardBorderBrush = i.Severity switch
+                {
+                    IssueSeverity.Critical => new SolidColorBrush(Color.FromRgb(102, 31, 46)),
+                    IssueSeverity.Warning => new SolidColorBrush(Color.FromRgb(94, 62, 22)),
+                    IssueSeverity.Ok => new SolidColorBrush(Color.FromRgb(23, 78, 63)),
+                    _ => new SolidColorBrush(Color.FromRgb(38, 58, 102))
+                },
+                Title = L.Current == AppLanguage.Kh ? i.TitleKh : i.TitleEn,
+                SpecialistTag = $"● {L.SpecialistName(i.Specialist)}",
+                SafetyTagText = isInspectMode
+                    ? L.T("🔍 Read-Only Check", "🔍 ពិនិត្យដោយសុវត្ថិភាព")
+                    : needsAdminPrompt
+                        ? L.T("🛡️ Admin Guarded Fix", "🛡️ ជួសជុលដោយសិទ្ធិ Admin")
+                        : L.T("🔒 100% Data-Safe Fix", "🔒 ការពារឯកសារ 100%"),
+                SafetyTagBg = isInspectMode
+                    ? new SolidColorBrush(Color.FromRgb(19, 36, 66))
+                    : needsAdminPrompt
+                        ? new SolidColorBrush(Color.FromRgb(52, 32, 12))
+                        : new SolidColorBrush(Color.FromRgb(14, 46, 39)),
+                SafetyTagBorder = isInspectMode
+                    ? new SolidColorBrush(Color.FromRgb(45, 79, 133))
+                    : needsAdminPrompt
+                        ? new SolidColorBrush(Color.FromRgb(146, 86, 20))
+                        : new SolidColorBrush(Color.FromRgb(16, 122, 93)),
+                SafetyTagFg = isInspectMode
+                    ? new SolidColorBrush(Color.FromRgb(147, 197, 253))
+                    : needsAdminPrompt
+                        ? new SolidColorBrush(Color.FromRgb(253, 224, 71))
+                        : new SolidColorBrush(Color.FromRgb(110, 231, 183)),
+                Detail = L.Current == AppLanguage.Kh ? i.DetailKh : i.DetailEn,
+                RecommendationLabel = L.T("Recommended: ", "ដំណោះស្រាយ៖ "),
+                RecommendationBody = L.Current == AppLanguage.Kh ? i.RecommendationKh : i.RecommendationEn,
+                FixActionId = actionId,
+                FixButtonVisibility = string.IsNullOrWhiteSpace(actionId) ? Visibility.Collapsed : Visibility.Visible,
+                ActionButtonStyle = isInspectMode
+                    ? inspectBtnStyle
+                    : needsAdminPrompt
+                        ? adminBtnStyle
+                        : emeraldBtnStyle,
+                FixButtonLabel = GetSmartIssueButtonLabel(actionId, isInspectMode, needsAdminPrompt)
+            };
         }).ToList();
 
         AdaptersListControl.ItemsSource = snap.Adapters;
@@ -1128,7 +1196,7 @@ public partial class MainWindow : Window
             L.T($"{safeIds.Count} non-destructive action(s)", $"ចំនួន {safeIds.Count} មុខងារ"),
             L.T($"Run {safeIds.Count} safe fix(es)?\n\n• {string.Join("\n• ", names)}", $"ដំណើរការជួសជុលដោយសុវត្ថិភាពចំនួន {safeIds.Count} មុខងារ?\n\n• {string.Join("\n• ", names)}"),
             L.T("Zero user files will be touched.", "ធានាមិនប៉ះពាល់ឯកសារផ្ទាល់ខ្លួនឡើយ។"),
-            "✨");
+            "⚡");
 
         if (!confirm) return;
 
@@ -1153,10 +1221,98 @@ public partial class MainWindow : Window
         }
     }
 
+    private static string GetSmartIssueButtonLabel(string actionId, bool isInspectMode, bool needsAdminPrompt)
+    {
+        if (actionId.StartsWith("nav:inspect-app:", StringComparison.OrdinalIgnoreCase))
+            return L.T("🔍 Inspect App / Service", "🔍 ពិនិត្យកម្មវិធី / Service");
+        if (actionId.Equals("nav:hogs", StringComparison.OrdinalIgnoreCase))
+            return L.T("🔍 View RAM/CPU Hogs", "🔍 មើលកម្មវិធីស៊ី RAM/CPU");
+        if (actionId.Equals("nav:security", StringComparison.OrdinalIgnoreCase))
+            return L.T("🛡️ Open Quarantine", "🛡️ បើកផ្ទាំង Quarantine");
+        if (actionId.Equals("nav:drives", StringComparison.OrdinalIgnoreCase))
+            return L.T("🔍 Inspect Disk Health", "🔍 ពិនិត្យសុខភាពថាស");
+        if (isInspectMode)
+            return L.T("🔍 Open & Inspect", "🔍 បើកពិនិត្យភ្លាម");
+        if (actionId.Equals("clean-temp", StringComparison.OrdinalIgnoreCase))
+            return L.T("⚡ Clean Temp Safely", "⚡ សម្អាតដោយសុវត្ថិភាព");
+        if (needsAdminPrompt)
+            return L.T("🛡️ Fix (Admin)", "🛡️ ជួសជុល (Admin)");
+        return L.T("⚡ Fix Safely", "⚡ ជួសជុលសុវត្ថិភាព");
+    }
+
+    private async Task HandleDiagnosticNavigationAsync(string actionId)
+    {
+        if (actionId.StartsWith("nav:inspect-app:", StringComparison.OrdinalIgnoreCase))
+        {
+            string rawProvider = actionId["nav:inspect-app:".Length..].Trim();
+            string query = Path.GetFileNameWithoutExtension(rawProvider).Trim();
+            if (string.IsNullOrWhiteSpace(query)) query = rawProvider;
+
+            NavSoftware.IsChecked = true;
+            TxtBottomStatus.Text = L.T(
+                $"Searching Installed Apps & Windows Services for '{query}'...",
+                $"កំពុងស្វែងរក '{query}' ក្នុងបញ្ជីកម្មវិធី និងសេវាកម្ម Windows...");
+
+            Task loadAppsTask = _installedAppsCache.Count == 0
+                ? Task.Run(() => DesktopEngineerEngine.GetInstalledSoftware()).ContinueWith(t => _installedAppsCache = t.Result, TaskScheduler.FromCurrentSynchronizationContext())
+                : Task.CompletedTask;
+            var loadSvcsTask = DesktopEngineerEngine.GetWindowsServicesAsync();
+
+            await Task.WhenAll(loadAppsTask, loadSvcsTask);
+            _servicesCache = await loadSvcsTask;
+
+            TxtSearchApps.Text = query;
+            TxtSearchServices.Text = query;
+            FilterInstalledApps();
+            FilterServices();
+
+            int appHits = _installedAppsCache.Count(a =>
+                a.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                a.Publisher.Contains(query, StringComparison.OrdinalIgnoreCase));
+            int svcHits = _servicesCache.Count(s =>
+                s.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                s.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase));
+
+            TxtBottomStatus.Text = L.T(
+                $"Filtered for '{query}': {appHits} app(s) and {svcHits} Windows service(s) matched.",
+                $"លទ្ធផលស្វែងរក '{query}'៖ ឃើញកម្មវិធីចំនួន {appHits} និងសេវាកម្ម Service ចំនួន {svcHits}។");
+            return;
+        }
+
+        switch (actionId.ToLowerInvariant())
+        {
+            case "nav:hogs":
+                NavDesktop.IsChecked = true;
+                RefreshResourceHogs();
+                TxtBottomStatus.Text = L.T("Showing Top Memory & CPU Resource Hogs.", "កំពុងបង្ហាញកម្មវិធីដែលប្រើ RAM និង CPU ខ្ពស់បំផុត។");
+                break;
+            case "nav:security":
+                NavSecurity.IsChecked = true;
+                TxtBottomStatus.Text = L.T("Opened Security Shield & Startup Quarantine.", "បានបើកផ្នែកការពារសុវត្ថិភាព និង Startup Quarantine។");
+                break;
+            case "nav:drives":
+                NavDesktop.IsChecked = true;
+                TxtBottomStatus.Text = L.T("Showing Fixed Drives, SMART Health & CHKDSK Tools.", "កំពុងបង្ហាញស្ថានភាពថាសផ្ទុក SMART និងឧបករណ៍ CHKDSK។");
+                break;
+            case "nav:activation":
+                try { Process.Start(new ProcessStartInfo { FileName = "ms-settings:activation", UseShellExecute = true }); } catch { }
+                break;
+            case "nav:windowsupdate":
+                try { Process.Start(new ProcessStartInfo { FileName = "ms-settings:windowsupdate", UseShellExecute = true }); } catch { }
+                break;
+        }
+    }
+
     private async void BtnExecuteFixTag_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy || sender is not FrameworkElement el || el.Tag is not string actionId || string.IsNullOrWhiteSpace(actionId))
             return;
+
+        if (actionId.StartsWith("nav:", StringComparison.OrdinalIgnoreCase))
+        {
+            await HandleDiagnosticNavigationAsync(actionId);
+            return;
+        }
 
         FixAction? action = RepairEngine.FindById(actionId);
         if (action == null) return;
@@ -1738,12 +1894,19 @@ public partial class MainWindow : Window
     {
         public required string SeverityText { get; init; }
         public required Brush SeverityBrush { get; init; }
+        public required Brush CardBorderBrush { get; init; }
         public required string Title { get; init; }
         public required string SpecialistTag { get; init; }
+        public required string SafetyTagText { get; init; }
+        public required Brush SafetyTagBg { get; init; }
+        public required Brush SafetyTagBorder { get; init; }
+        public required Brush SafetyTagFg { get; init; }
         public required string Detail { get; init; }
-        public required string Recommendation { get; init; }
+        public required string RecommendationLabel { get; init; }
+        public required string RecommendationBody { get; init; }
         public required string FixActionId { get; init; }
         public Visibility FixButtonVisibility { get; init; }
+        public required Style ActionButtonStyle { get; init; }
         public required string FixButtonLabel { get; init; }
     }
 

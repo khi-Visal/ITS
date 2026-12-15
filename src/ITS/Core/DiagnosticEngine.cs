@@ -208,10 +208,11 @@ public sealed class DiagnosticEngine
                 Severity = IssueSeverity.Info,
                 TitleEn = $"Windows Activation Notice ({snapshot.WindowsLicenseStatus})",
                 TitleKh = $"ស្ថានភាព Windows License ({snapshot.WindowsLicenseStatus})",
-                DetailEn = "Windows does not show active LicenseStatus=1. Activation watermark or update limits may occur.",
-                DetailKh = "ប្រព័ន្ធ Windows មិនទាន់បាន Activate ពេញលេញទេ។",
+                DetailEn = "Windows does not show active LicenseStatus=1. Activation watermark or personalization limits may occur.",
+                DetailKh = "ប្រព័ន្ធ Windows មិនទាន់បាន Activate ពេញលេញទេ អាចលោតសញ្ញា Activate Windows លើអេក្រង់។",
                 RecommendationEn = "Verify organization KMS/MAK or OEM digital license in Windows Activation settings.",
-                RecommendationKh = "ពិនិត្យ Windows Activation ឬភ្ជាប់ KMS របស់ស្ថាប័ន។"
+                RecommendationKh = "បើកផ្ទាំង Windows Activation ដើម្បីពិនិត្យ License ឬភ្ជាប់ KMS របស់ស្ថាប័ន។",
+                FixActionId = "nav:activation"
             });
         }
 
@@ -226,8 +227,9 @@ public sealed class DiagnosticEngine
                 TitleKh = $"ការប្រើប្រាស់ RAM ខ្ពស់ ({snapshot.RamPercent}%)",
                 DetailEn = $"{snapshot.RamUsedGb:F1} GB of {snapshot.RamTotalGb:F1} GB RAM is currently in use, which may cause freezes.",
                 DetailKh = $"RAM ត្រូវបានប្រើ {snapshot.RamUsedGb:F1} GB ក្នុងចំណោម {snapshot.RamTotalGb:F1} GB ដែលអាចធ្វើឱ្យម៉ាស៊ីនគាំង ឬយឺត។",
-                RecommendationEn = "Close heavy browser tabs/apps or inspect startup bloat.",
-                RecommendationKh = "គួរបិទកម្មវិធីធ្ងន់ៗ ឬពិនិត្យ Startup items ដែលបើកស្វ័យប្រវត្តិ។"
+                RecommendationEn = "Inspect Top Memory & CPU Hogs to find and close heavy apps or startup bloat.",
+                RecommendationKh = "ចុចពិនិត្យបញ្ជីកម្មវិធីស៊ី RAM/CPU ខ្ពស់បំផុត ដើម្បីបិទកម្មវិធីធ្ងន់ៗ។",
+                FixActionId = "nav:hogs"
             });
         }
 
@@ -242,8 +244,9 @@ public sealed class DiagnosticEngine
                 TitleKh = $"CPU ដំណើរការខ្ពស់ខ្លាំង ({snapshot.CpuLoadPercent}%)",
                 DetailEn = $"Processor '{snapshot.CpuName}' was measured at {snapshot.CpuLoadPercent}% utilization.",
                 DetailKh = $"CPU '{snapshot.CpuName}' កំពុងដំណើរការដល់ {snapshot.CpuLoadPercent}%។",
-                RecommendationEn = "Check background tasks, Windows Update, or suspicious startup scripts.",
-                RecommendationKh = "ពិនិត្យកម្មវិធីកំពុងដំណើរការ ឬ Windows Update នៅផ្ទៃខាងក្រោយ។"
+                RecommendationEn = "Inspect Top Memory & CPU Hogs to identify background tasks or runaway processes.",
+                RecommendationKh = "ចុចពិនិត្យកម្មវិធីដែលកំពុងស៊ី CPU ខ្ពស់នៅផ្ទៃខាងក្រោយភ្លាមៗ។",
+                FixActionId = "nav:hogs"
             });
         }
 
@@ -276,8 +279,9 @@ public sealed class DiagnosticEngine
                 TitleKh = "Windows កំពុងរង់ចាំការ Restart ដើម្បីបញ្ចប់ការកែសម្រួល",
                 DetailEn = "Pending updates or file renames are waiting for a restart. Some repairs/installs may fail until rebooted.",
                 DetailKh = "មាន Windows Update ឬប្រព័ន្ធកំពុងរង់ចាំ Restart ដែលអាចប៉ះពាល់ដល់ការដំឡើងកម្មវិធីផ្សេងៗ។",
-                RecommendationEn = "Save work and restart the PC cleanly.",
-                RecommendationKh = "សូមរក្សាទុកឯកសារ ហើយ Restart កុំព្យូទ័រ។"
+                RecommendationEn = "Check Windows Update status, save work, and restart the PC cleanly.",
+                RecommendationKh = "ពិនិត្យស្ថានភាព Windows Update រួចរក្សាទុកឯកសារ ហើយ Restart កុំព្យូទ័រ។",
+                FixActionId = "nav:windowsupdate"
             });
         }
         else if (snapshot.Uptime.TotalDays >= 10)
@@ -289,10 +293,12 @@ public sealed class DiagnosticEngine
                 Severity = IssueSeverity.Info,
                 TitleEn = $"Long System Uptime ({snapshot.Uptime.Days} days)",
                 TitleKh = $"កុំព្យូទ័រមិនបាន Restart យូរហើយ ({snapshot.Uptime.Days} ថ្ងៃ)",
-                DetailEn = "Fast Startup or lack of full restarts can accumulate kernel/driver glitches.",
-                DetailKh = "ការមិនបាន Restart ពេញលេញយូរថ្ងៃអាចបណ្តាលឱ្យ Driver ឬ Memory មានបញ្ហាតិចតួច។",
-                RecommendationEn = "Perform a full Restart (not Shut down) when convenient.",
-                RecommendationKh = "គួរធ្វើ Restart ពេញលេញនៅពេលទំនេរ។"
+                DetailEn = "Fast Startup hybrid hibernation prevents a clean kernel reset when clicking Shut down.",
+                DetailKh = "មុខងារ Fast Startup អាចធ្វើឱ្យការចុច Shut down មិនបានសម្អាត Kernel/Driver ពេញលេញឡើយ។",
+                RecommendationEn = "Disable Fast Startup for clean shutdowns and perform a full Restart when convenient.",
+                RecommendationKh = "អាចបិទ Fast Startup ដើម្បីឱ្យម៉ាស៊ីនបិទបើកស្រស់ស្រាយ និងធ្វើ Restart ពេលទំនេរ។",
+                FixActionId = "disable-fast-startup",
+                RequiresAdmin = true
             });
         }
     }
@@ -881,8 +887,9 @@ public sealed class DiagnosticEngine
                 TitleKh = "ប្រកាសអាសន្ន៖ Hard Disk/SSD អាចមានបញ្ហាខូចខាត (SMART Warning)!",
                 DetailEn = "Windows Storage reported a non-Healthy physical disk status.",
                 DetailKh = "ប្រព័ន្ធ Storage រាយការណ៍ថា Drive មិនស្ថិតក្នុងស្ថានភាព Healthy ទេ។",
-                RecommendationEn = "Back up critical user data immediately and inspect disk hardware.",
-                RecommendationKh = "សូម Copy/Backup ឯកសារសំខាន់ៗរបស់អ្នកប្រើប្រាស់ភ្លាមៗ!"
+                RecommendationEn = "Back up critical user data immediately and inspect disk health details.",
+                RecommendationKh = "សូម Copy/Backup ឯកសារសំខាន់ៗភ្លាមៗ និងពិនិត្យស្ថានភាពថាសផ្ទុក!",
+                FixActionId = "nav:drives"
             });
         }
 
@@ -897,17 +904,18 @@ public sealed class DiagnosticEngine
         double tempGb = snapshot.TempFolderSizeBytes / 1024.0 / 1024.0 / 1024.0;
         if (tempGb >= 1.0)
         {
+            bool heavyTemp = tempGb >= 2.0;
             issues.Add(new DiagnosticIssue
             {
                 Id = "large-temp",
                 Specialist = SpecialistArea.Storage,
-                Severity = IssueSeverity.Info,
-                TitleEn = $"Temporary Caches Occupying {tempGb:F2} GB",
-                TitleKh = $"ឯកសារ Temp កំពុងស៊ីទំហំ {tempGb:F2} GB",
-                DetailEn = "Windows and User Temp folders hold stale temporary files.",
-                DetailKh = "ថត Temp របស់ Windows និង User មានឯកសារសំណល់ចាស់ៗច្រើន។",
-                RecommendationEn = "Run Safe Temp Cleanup (strictly restricted to Temp paths only).",
-                RecommendationKh = "សម្អាត Temp ដោយសុវត្ថិភាព (ការពារ 100% មិនប៉ះ Documents/Desktop)។",
+                Severity = heavyTemp ? IssueSeverity.Warning : IssueSeverity.Info,
+                TitleEn = $"Temporary Junk Cache Occupying {tempGb:F2} GB",
+                TitleKh = $"ឯកសារសំណល់ Temp កំពុងស៊ីទំហំ {tempGb:F2} GB",
+                DetailEn = $"Windows and User Temp folders hold {tempGb:F2} GB of stale temporary cache files that can be reclaimed safely.",
+                DetailKh = $"ថត Temp របស់ Windows និង User មានឯកសារសំណល់ចាស់ៗសរុប {tempGb:F2} GB ដែលអាចសម្អាតចេញដើម្បីបង្កើនទំហំទំនេរ។",
+                RecommendationEn = "Run Safe Temp Cleanup (100% guarded — never touches Desktop, Documents, or Downloads).",
+                RecommendationKh = "ចុចសម្អាត Temp ដោយសុវត្ថិភាព (ការពារ 100% មិនប៉ះពាល់ Desktop, Documents ឬ Downloads)។",
                 FixActionId = "clean-temp"
             });
         }
@@ -1044,8 +1052,9 @@ public sealed class DiagnosticEngine
                 TitleKh = $"រកឃើញកម្មវិធីបើកស្វ័យប្រវត្តិគួរឱ្យសង្ស័យ ({suspicious.Count})",
                 DetailEn = string.Join("; ", suspicious.Select(s => $"{s.Name} ({s.RiskReason})")),
                 DetailKh = string.Join("; ", suspicious.Select(s => $"{s.Name} ({s.RiskReason})")),
-                RecommendationEn = "Inspect in Security Shield tab and Quarantine safely (backed up to Vault).",
-                RecommendationKh = "ចូលទៅផ្នែក Security Shield ដើម្បី Quarantine ដោយសុវត្ថិភាព (មាន Backup ទុកក្នុង Vault)។"
+                RecommendationEn = "Open Cyber & Security Shield tab to Quarantine safely (reversible backup saved to Vault).",
+                RecommendationKh = "ចុចបើកផ្នែកការពារសុវត្ថិភាព ដើម្បី Quarantine ទុកដាច់ដោយឡែក (មាន Backup ក្នុង Vault)។",
+                FixActionId = "nav:security"
             });
         }
     }
@@ -1128,13 +1137,14 @@ public sealed class DiagnosticEngine
             })
             $appGrouped = @($appAll | Group-Object ProviderName | Sort-Object Count -Descending | ForEach-Object {
                 $first = $_.Group[0]
-                $txt = Format-Ev $first
-                if ($txt.Length -gt 140) { $txt = $txt.Substring(0, 140) + '...' }
+                $rawSample = Format-Ev $first
+                $lineTxt = if ($rawSample.Length -gt 160) { $rawSample.Substring(0, 160) + '...' } else { $rawSample }
+                $cleanSample = if ($rawSample.Length -gt 340) { $rawSample.Substring(0, 340) } else { $rawSample }
                 [PSCustomObject]@{
                     Count = $_.Count
                     Provider = $_.Name
-                    Line = "[APP $($_.Count)x] $($first.TimeCreated.ToString('HH:mm')) [$($_.Name)] $txt"
-                    Sample = $txt
+                    Line = "[APP $($_.Count)x] $($first.TimeCreated.ToString('HH:mm')) [$($_.Name)] $lineTxt"
+                    Sample = $cleanSample
                 }
             })
 
@@ -1253,6 +1263,8 @@ public sealed class DiagnosticEngine
 
                 if (sysSerious >= 10)
                 {
+                    string rawSys = snapshot.RecentErrors.FirstOrDefault(l => l.StartsWith("[SYS")) ?? "";
+                    string cleanSys = CleanEventMessageSample(rawSys);
                     issues.Add(new DiagnosticIssue
                     {
                         Id = "event-errors",
@@ -1260,10 +1272,14 @@ public sealed class DiagnosticEngine
                         Severity = IssueSeverity.Warning,
                         TitleEn = $"{sysSerious} Serious Windows System Events in Last 24h",
                         TitleKh = $"មានកំហុស Windows System សំខាន់ចំនួន {sysSerious} ក្នុងរយៈពេល 24 ម៉ោងចុងក្រោយ",
-                        DetailEn = snapshot.RecentErrors.FirstOrDefault(l => l.StartsWith("[SYS")) ?? "Repeated system errors detected.",
-                        DetailKh = snapshot.RecentErrors.FirstOrDefault(l => l.StartsWith("[SYS")) ?? "ប្រព័ន្ធបានកត់ត្រាកំហុស Windows System ជាបន្តបន្ទាប់។",
-                        RecommendationEn = "Check System Event tab and run SFC /scannow if OS services are crashing.",
-                        RecommendationKh = "ពិនិត្យក្នុងផ្ទាំង Serial, BSOD & ថាស ហើយដំណើរការ SFC បើសេវាកម្ម Windows ខូច។",
+                        DetailEn = string.IsNullOrWhiteSpace(cleanSys)
+                            ? "Repeated Windows System errors were logged in the last 24 hours."
+                            : $"Latest system event summary: {cleanSys}",
+                        DetailKh = string.IsNullOrWhiteSpace(cleanSys)
+                            ? "ប្រព័ន្ធបានកត់ត្រាកំហុស Windows System ជាបន្តបន្ទាប់ក្នុងរយៈពេល 24 ម៉ោងចុងក្រោយ។"
+                            : $"សារកំហុសចុងក្រោយ៖ {cleanSys}",
+                        RecommendationEn = "Run SFC /scannow system file repair if core Windows services are malfunctioning.",
+                        RecommendationKh = "ដំណើរការជួសជុលឯកសារប្រព័ន្ធ SFC /scannow ប្រសិនបើសេវាកម្ម Windows មានបញ្ហា។",
                         FixActionId = "run-sfc",
                         RequiresAdmin = true
                     });
@@ -1272,17 +1288,21 @@ public sealed class DiagnosticEngine
                 if (noisyApps.Count > 0)
                 {
                     var top = noisyApps[0];
+                    string cleanAppMsg = CleanEventMessageSample(top.Sample);
+                    string summaryEn = string.IsNullOrWhiteSpace(cleanAppMsg) ? "" : $" Latest log: \"{cleanAppMsg}\"";
+                    string summaryKh = string.IsNullOrWhiteSpace(cleanAppMsg) ? "" : $" សារសង្ខេប៖ \"{cleanAppMsg}\"";
                     issues.Add(new DiagnosticIssue
                     {
                         Id = "noisy-app-events",
                         Specialist = SpecialistArea.System,
                         Severity = IssueSeverity.Info,
-                        TitleEn = $"Third-Party App Log Noise: {top.Provider} ({top.Count}x in 24h)",
+                        TitleEn = $"Background App Repeated Errors: {top.Provider} ({top.Count}x in 24h)",
                         TitleKh = $"កម្មវិធីខាងក្រៅកត់ត្រា Error ដដែលៗ៖ {top.Provider} ({top.Count} ដងក្នុង 24 ម៉ោង)",
-                        DetailEn = $"{top.Sample} (Note: Not a Windows OS file corruption — SFC does not clear third-party app logs.)",
-                        DetailKh = $"{top.Sample} (ចំណាំ៖ នេះជា Error របស់កម្មវិធីខាងក្រៅ មិនមែន Windows ខូចទេ — ការរត់ SFC មិនបាត់ Log ចាស់ឡើយ)",
-                        RecommendationEn = $"Check, update, or disable unused background service/app '{top.Provider}'.",
-                        RecommendationKh = $"ពិនិត្យ Update ឬបិទសេវាកម្ម/កម្មវិធី '{top.Provider}' ប្រសិនបើមិនប្រើ។"
+                        DetailEn = $"Third-party app/service '{top.Provider}' recorded {top.Count} background errors (not a Windows OS file corruption).{summaryEn}",
+                        DetailKh = $"កម្មវិធី ឬសេវាកម្មខាងក្រៅ '{top.Provider}' បានបង្កើតកំណត់ត្រា Error ផ្ទៃខាងក្រោយចំនួន {top.Count} ដង (មិនមែនខូចប្រព័ន្ធ Windows ទេ)។{summaryKh}",
+                        RecommendationEn = $"Inspect '{top.Provider}' in Installed Apps & Windows Services to update or disable it if unused.",
+                        RecommendationKh = $"ចុចពិនិត្យ '{top.Provider}' ក្នុងបញ្ជីកម្មវិធី និង Services ដើម្បី Update ឬបិទប្រសិនបើមិនប្រើ។",
+                        FixActionId = $"nav:inspect-app:{top.Provider}"
                     });
                 }
 
@@ -1357,5 +1377,34 @@ public sealed class DiagnosticEngine
             "A" => "IRQL_NOT_LESS_OR_EQUAL (Driver / RAM)",
             _ => "Windows Stop Error (Inspect Minidump/Driver)"
         };
+    }
+
+    private static string CleanEventMessageSample(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+
+        string s = raw.Trim();
+        // Strip internal grouped header like "[SYS 12x] 03:07 [Provider] "
+        s = Regex.Replace(s, @"^\[(?:SYS|APP)\s+\d+x\]\s*(?:\d{2}:\d{2}(?::\d{2})?\s*)?(?:\[[^\]]{1,64}\]\s*)?", "", RegexOptions.IgnoreCase);
+        // Strip leading ISO-8601 or date/time stamps like "2026-12-16T03:07:23 "
+        s = Regex.Replace(s, @"^\d{4}[-/]\d{2}[-/]\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s*", "");
+        // Strip leading bracketed logger tags like "[sbprotect] "
+        s = Regex.Replace(s, @"^(?:\[[^\]]{1,48}\]\s*)+", "");
+        // Strip hex thread/process/GUID blocks like "{00001ed0:0000498c} "
+        s = Regex.Replace(s, @"\{[0-9a-fA-F:\-]{4,48}\}\s*", "");
+        // Strip angle-bracket log level tags like "<5:Fatal> "
+        s = Regex.Replace(s, @"<[^>]{1,28}>\s*", "");
+        // Strip C/C++/C#/Rust build path & line references like "(afed701e7bfe12d2\src\sbprotect\main.cpp:95) "
+        s = Regex.Replace(s, @"[\(\[][^)\]]*\.(?:cpp|cc|cxx|c|cs|h|hpp|rs|go|java|py):\d+[\)\]]\s*", "", RegexOptions.IgnoreCase);
+        // Collapse repeated spaces
+        s = Regex.Replace(s, @"\s+", " ").Trim();
+
+        if (s.Length > 125)
+        {
+            int cut = s.LastIndexOf(' ', 125);
+            if (cut < 75) cut = 122;
+            s = s[..cut].TrimEnd('.', ',', ';', ':') + "...";
+        }
+        return s;
     }
 }

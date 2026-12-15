@@ -19,8 +19,8 @@ public static class L
     public static string SeverityLabel(IssueSeverity severity) => severity switch
     {
         IssueSeverity.Critical => T("CRITICAL", "ធ្ងន់ធ្ងរ"),
-        IssueSeverity.Warning => T("WARNING", "ត្រូវប្រុងប្រយ័ត្ន"),
-        IssueSeverity.Info => T("INFO", "ព័ត៌មាន"),
+        IssueSeverity.Warning => T("ATTENTION", "គួរពិនិត្យ"),
+        IssueSeverity.Info => T("NOTICE", "ព័ត៌មាន"),
         IssueSeverity.Ok => T("HEALTHY", "ល្អប្រសើរ"),
         _ => severity.ToString()
     };

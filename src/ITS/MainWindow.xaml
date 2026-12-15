@@ -337,42 +337,100 @@
                             </Grid>
                         </Border>
 
-                        <Grid Margin="0,0,0,10">
-                            <TextBlock x:Name="LblFindingsTitle" Text="Specialist Findings &amp; One-Click Safe Fixes" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <TextBlock x:Name="TxtFindingsCount" Text="" VerticalAlignment="Center" Margin="0,0,12,0"
-                                           FontSize="12.5" Foreground="{StaticResource AccentCyanBrush}"/>
-                                <Button x:Name="BtnAutoFixSafe" Content="✨ Auto-Fix Safe Issues" Style="{StaticResource SafeButtonStyle}"
-                                        Click="BtnAutoFixSafe_Click" Visibility="Collapsed"/>
-                            </StackPanel>
-                        </Grid>
+                        <!-- Specialist Findings Section Header with Status Pills & Vibrant Auto-Fix CTA -->
+                        <Border Background="#0F182D" BorderBrush="#22355C" BorderThickness="1" CornerRadius="11" Padding="14,10" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="28" Height="28" CornerRadius="8" Background="#162A4C" BorderBrush="#29487D" BorderThickness="1" Margin="0,0,10,0">
+                                        <Path Width="15" Height="15" Stretch="Uniform" Fill="#22D3EE" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-1.45 14.54L6.8 11.8l1.41-1.41 2.34 2.34 5.24-5.24 1.41 1.41-6.65 6.64z"/>
+                                    </Border>
+                                    <TextBlock x:Name="LblFindingsTitle" Text="Specialist Findings &amp; One-Click Safe Fixes" FontSize="15.5" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Border x:Name="BdSumCrit" Background="#3B131D" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="7" Padding="10,4" Margin="0,0,7,0" Visibility="Collapsed" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtSumCrit" Text="" FontSize="12" FontWeight="Bold" Foreground="#FCA5A5"/>
+                                    </Border>
+                                    <Border x:Name="BdSumWarn" Background="#38230C" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="7" Padding="10,4" Margin="0,0,7,0" Visibility="Collapsed" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtSumWarn" Text="" FontSize="12" FontWeight="Bold" Foreground="#FCD34D"/>
+                                    </Border>
+                                    <Border x:Name="BdSumInfo" Background="#14284B" BorderBrush="#3B82F6" BorderThickness="1" CornerRadius="7" Padding="10,4" Margin="0,0,7,0" Visibility="Collapsed" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtSumInfo" Text="" FontSize="12" FontWeight="SemiBold" Foreground="#93C5FD"/>
+                                    </Border>
+                                    <Border x:Name="BdSumOk" Background="#0E3129" BorderBrush="#10B981" BorderThickness="1" CornerRadius="7" Padding="10,4" Margin="0,0,7,0" Visibility="Collapsed" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtSumOk" Text="" FontSize="12" FontWeight="Bold" Foreground="#6EE7B7"/>
+                                    </Border>
+                                    <Button x:Name="BtnAutoFixSafe" Content="⚡ Auto-Fix Safe Items" Style="{StaticResource EmeraldActionButtonStyle}"
+                                            Margin="4,0,0,0" Click="BtnAutoFixSafe_Click" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
                         <ItemsControl x:Name="IssuesListControl">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+                                    <Border Background="#121C33" BorderBrush="{Binding CardBorderBrush}" BorderThickness="1"
+                                            CornerRadius="12" Margin="0,0,0,10" ClipToBounds="True">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="5"/>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
 
-                                            <Border Grid.Column="0" Background="{Binding SeverityBrush}" CornerRadius="6" Padding="10,4" VerticalAlignment="Top" Margin="0,2,14,0">
-                                                <TextBlock Text="{Binding SeverityText}" FontSize="11.5" FontWeight="Bold" Foreground="#FFFFFF"/>
-                                            </Border>
+                                            <!-- Left Severity Vertical Accent Strip -->
+                                            <Border Grid.Column="0" Background="{Binding SeverityBrush}" CornerRadius="12,0,0,12"/>
 
-                                            <StackPanel Grid.Column="1">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="Bold" LineHeight="22"/>
-                                                    <TextBlock Text="{Binding SpecialistTag}" FontSize="12" Foreground="{StaticResource AccentCyanBrush}" Margin="10,2,0,0"/>
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding Detail}" FontSize="13" LineHeight="20" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                                <TextBlock Text="{Binding Recommendation}" FontSize="12.5" LineHeight="20" Foreground="#93C5FD" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <!-- Structured Finding Content -->
+                                            <StackPanel Grid.Column="1" Margin="16,13,14,13">
+                                                <!-- Metadata Badge Row -->
+                                                <WrapPanel Margin="0,0,0,6">
+                                                    <Border Background="{Binding SeverityBrush}" CornerRadius="6" Padding="9,3" Margin="0,0,8,3">
+                                                        <TextBlock Text="{Binding SeverityText}" FontSize="11.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                    </Border>
+                                                    <Border Background="#182949" BorderBrush="#2B477A" BorderThickness="1" CornerRadius="6" Padding="9,3" Margin="0,0,8,3">
+                                                        <TextBlock Text="{Binding SpecialistTag}" FontSize="11.5" FontWeight="SemiBold" Foreground="#38BDF8"/>
+                                                    </Border>
+                                                    <Border Background="{Binding SafetyTagBg}" BorderBrush="{Binding SafetyTagBorder}" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,0,3">
+                                                        <TextBlock Text="{Binding SafetyTagText}" FontSize="11" FontWeight="Medium" Foreground="{Binding SafetyTagFg}"/>
+                                                    </Border>
+                                                </WrapPanel>
+
+                                                <!-- Crisp Bold Finding Title -->
+                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC"
+                                                           TextWrapping="Wrap" LineHeight="22"/>
+
+                                                <!-- Clean Human-Readable Explanation -->
+                                                <TextBlock Text="{Binding Detail}" FontSize="13" LineHeight="20" Foreground="#CBD5E1"
+                                                           TextWrapping="Wrap" Margin="0,4,0,9"/>
+
+                                                <!-- Inner Solution / Recommendation Callout Box -->
+                                                <Border Background="#0B1222" BorderBrush="#1E335C" BorderThickness="1" CornerRadius="8" Padding="11,7">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Path Grid.Column="0" Width="14" Height="14" Stretch="Uniform" Fill="#38BDF8"
+                                                              VerticalAlignment="Top" Margin="0,3,8,0"
+                                                              Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.41 14.59L6 12l1.41-1.41L10.59 13.76l6-6L18 9.17l-7.41 7.42z"/>
+                                                        <TextBlock Grid.Column="1" FontSize="12.5" LineHeight="19" TextWrapping="Wrap">
+                                                            <Run Text="{Binding RecommendationLabel}" FontWeight="Bold" Foreground="#38BDF8"/>
+                                                            <Run Text="{Binding RecommendationBody}" Foreground="#E2E8F0"/>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </Border>
                                             </StackPanel>
 
+                                            <!-- Right Aligned Action Button -->
                                             <Button Grid.Column="2" Content="{Binding FixButtonLabel}" Visibility="{Binding FixButtonVisibility}"
-                                                    Style="{StaticResource SafeButtonStyle}" VerticalAlignment="Center" Margin="14,0,0,0"
+                                                    Style="{Binding ActionButtonStyle}" MinWidth="172" VerticalAlignment="Center" Margin="0,12,16,12"
                                                     Tag="{Binding FixActionId}" Click="BtnExecuteFixTag_Click"/>
                                         </Grid>
                                     </Border>

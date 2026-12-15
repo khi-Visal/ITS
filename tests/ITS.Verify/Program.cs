@@ -75,7 +75,10 @@ Assert(!snap.Adapters.Any(a => a.Description.Contains("WAN Miniport", StringComp
     $"Network Adapters filtered cleanly ({snap.Adapters.Count} adapter(s))");
 Assert(snap.HealthScore is >= 10 and <= 100, $"Health score: {snap.HealthScore}/100");
 Assert(issues.Count >= 1, $"Diagnostic findings: {issues.Count}");
-foreach (var iss in issues) Console.WriteLine($"  [FINDING] [{iss.Severity}] {iss.TitleEn} -> {iss.DetailEn}");
+Assert(issues.All(i => !string.IsNullOrWhiteSpace(i.FixActionId)), "All diagnostic findings provide a 1-click fix or inspect action");
+Assert(issues.All(i => !i.DetailEn.Contains(".cpp:", StringComparison.OrdinalIgnoreCase) && !i.DetailKh.Contains(".cpp:", StringComparison.OrdinalIgnoreCase)),
+    "Diagnostic findings sanitize raw C/C++ stacktrace paths");
+foreach (var iss in issues) Console.WriteLine($"  [FINDING] [{iss.Severity}] {iss.TitleEn} [{iss.FixActionId}] -> {iss.DetailEn}");
 
 // 4. Real-time SpeedTestService check (graceful notice in CI datacenter runners)
 var speed = await SpeedTestService.RunAsync();
