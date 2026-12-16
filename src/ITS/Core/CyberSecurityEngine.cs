@@ -636,8 +636,245 @@ public static class CyberSecurityEngine
             .ThenByDescending(e => e.IsHighRisk)
             .ThenBy(e => e.Browser)
             .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(60)
+            .Take(200)
             .ToList();
+    }
+
+    public static List<string> GetRunningTargetBrowsers(IEnumerable<BrowserExtensionRiskInfo> targets)
+    {
+        HashSet<string> running = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string browser in targets.Select(t => t.Browser).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            string? procName = MapBrowserProcessName(browser);
+            if (procName == null) continue;
+            try
+            {
+                var procs = Process.GetProcessesByName(procName);
+                if (procs.Length > 0)
+                    running.Add(browser);
+                foreach (var p in procs) p.Dispose();
+            }
+            catch { }
+        }
+        return running.OrderBy(b => b).ToList();
+    }
+
+    private static string? MapBrowserProcessName(string browser) => browser switch
+    {
+        "Chrome" => "chrome",
+        "Edge" => "msedge",
+        "Brave" => "brave",
+        "Vivaldi" => "vivaldi",
+        "Opera" => "opera",
+        _ => null
+    };
+
+    public static bool IsSafeBrowserExtensionDirectory(string extIdDir)
+    {
+        if (string.IsNullOrWhiteSpace(extIdDir) || !Directory.Exists(extIdDir))
+            return false;
+
+        try
+        {
+            string full = Path.GetFullPath(extIdDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            FileAttributes attrs = File.GetAttributes(full);
+            if (attrs.HasFlag(FileAttributes.ReparsePoint))
+                return false;
+
+            string? parent = Path.GetDirectoryName(full);
+            if (string.IsNullOrWhiteSpace(parent) ||
+                !Path.GetFileName(parent).Equals("Extensions", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string roamingApp = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            string tempDir = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
+
+            string[] allowedRoots =
+            [
+                Path.Combine(localApp, @"Google\Chrome\User Data"),
+                Path.Combine(localApp, @"Microsoft\Edge\User Data"),
+                Path.Combine(localApp, @"BraveSoftware\Brave-Browser\User Data"),
+                Path.Combine(localApp, @"Vivaldi\User Data"),
+                Path.Combine(roamingApp, @"Opera Software\Opera Stable"),
+                tempDir
+            ];
+
+            return allowedRoots.Any(r =>
+                !string.IsNullOrWhiteSpace(r) &&
+                full.StartsWith(Path.GetFullPath(r).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static Task<ExtensionDeleteResult> DeleteBrowserExtensionsAsync(
+        IEnumerable<BrowserExtensionRiskInfo> targets,
+        bool closeRunningBrowsers = true,
+        CancellationToken ct = default) => Task.Run(() =>
+    {
+        List<BrowserExtensionRiskInfo> list = targets.ToList();
+        if (list.Count == 0)
+        {
+            return new ExtensionDeleteResult
+            {
+                RemovedCount = 0,
+                FailedCount = 0,
+                SummaryEn = "No browser extensions selected to remove.",
+                SummaryKh = "ពុំមាន Browser Extension សម្រាប់លុបឡើយ។"
+            };
+        }
+
+        if (closeRunningBrowsers)
+        {
+            foreach (string browser in list.Select(t => t.Browser).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                string? procName = MapBrowserProcessName(browser);
+                if (procName == null) continue;
+                try
+                {
+                    var procs = Process.GetProcessesByName(procName);
+                    foreach (var p in procs)
+                    {
+                        try { if (p.MainWindowHandle != IntPtr.Zero) p.CloseMainWindow(); } catch { }
+                    }
+                    if (procs.Length > 0) Thread.Sleep(450);
+                    foreach (var p in procs)
+                    {
+                        try { if (!p.HasExited) p.Kill(); } catch { }
+                        finally { p.Dispose(); }
+                    }
+                }
+                catch { }
+            }
+            Thread.Sleep(250);
+        }
+
+        string vaultBatchDir = Path.Combine(
+            SafetyGuard.VaultRoot,
+            $"Extensions_Backup_{DateTime.Now:yyyyMMdd_HHmmss}");
+        Directory.CreateDirectory(vaultBatchDir);
+
+        int removed = 0;
+        int failed = 0;
+
+        foreach (var ext in list)
+        {
+            if (ct.IsCancellationRequested) break;
+            try
+            {
+                if (string.IsNullOrWhiteSpace(ext.FolderPath) || ext.FolderPath == "-")
+                    continue;
+
+                // FolderPath points to <Profile>\Extensions\<ExtId>\<Version>; parent is <Profile>\Extensions\<ExtId>
+                string candidate = ext.FolderPath;
+                string? parent = Path.GetDirectoryName(candidate);
+                string extIdDir = (!string.IsNullOrWhiteSpace(parent) &&
+                                   Path.GetFileName(Path.GetDirectoryName(parent) ?? "").Equals("Extensions", StringComparison.OrdinalIgnoreCase))
+                    ? parent
+                    : candidate;
+
+                if (!Directory.Exists(extIdDir))
+                {
+                    removed++;
+                    continue;
+                }
+
+                if (!IsSafeBrowserExtensionDirectory(extIdDir))
+                {
+                    failed++;
+                    continue;
+                }
+
+                string safeTag = string.Concat($"{ext.Browser}_{ext.ProfileName}_{ext.ExtensionId}".Select(ch =>
+                    Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
+                string backupDest = Path.Combine(vaultBatchDir, safeTag);
+                CopyDirectoryRecursiveSafe(extIdDir, backupDest);
+
+                string metaJson = JsonSerializer.Serialize(new
+                {
+                    ext.Browser,
+                    ext.ProfileName,
+                    ext.ExtensionId,
+                    ext.Name,
+                    ext.Version,
+                    OriginalExtensionDir = extIdDir,
+                    RemovedAt = DateTime.Now.ToString("O")
+                }, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(Path.Combine(backupDest, "_its_restore_info.json"), metaJson);
+
+                ClearReadOnlyAttributesSafe(extIdDir);
+                Directory.Delete(extIdDir, recursive: true);
+                removed++;
+            }
+            catch
+            {
+                failed++;
+            }
+        }
+
+        SafetyGuard.AppendAuditLog(new AuditEntry
+        {
+            Action = $"Delete Browser Extensions ({removed} removed, {failed} skipped)",
+            Status = failed == 0 ? "SUCCESS" : "NOTICE",
+            Details = string.Join(", ", list.Take(10).Select(e => $"{e.Browser}:{e.Name}")),
+            BackupPath = vaultBatchDir
+        });
+
+        return new ExtensionDeleteResult
+        {
+            RemovedCount = removed,
+            FailedCount = failed,
+            BackupVaultDir = vaultBatchDir,
+            SummaryEn = failed == 0
+                ? $"Safely removed {removed} browser extension(s)! Reversible backup saved in ITS Vault."
+                : $"Removed {removed} extension(s) ({failed} locked — close browser and click again). Backup saved in Vault.",
+            SummaryKh = failed == 0
+                ? $"បានលុប Browser Extension ចំនួន {removed} ចេញដោយជោគជ័យ ១០០%! (មានរក្សាទុក Backup ក្នុង ITS Vault)"
+                : $"បានលុប Extension ចំនួន {removed} (នៅជាប់សោ {failed} — សូមបិទ Browser ហើយចុចម្តងទៀត)។"
+        };
+    }, ct);
+
+    private static void CopyDirectoryRecursiveSafe(string sourceDir, string targetDir)
+    {
+        Directory.CreateDirectory(targetDir);
+        foreach (string file in Directory.EnumerateFiles(sourceDir))
+        {
+            try
+            {
+                string destFile = Path.Combine(targetDir, Path.GetFileName(file));
+                File.Copy(file, destFile, overwrite: true);
+            }
+            catch { }
+        }
+        foreach (string subDir in Directory.EnumerateDirectories(sourceDir))
+        {
+            try
+            {
+                FileAttributes a = File.GetAttributes(subDir);
+                if (a.HasFlag(FileAttributes.ReparsePoint)) continue;
+                CopyDirectoryRecursiveSafe(subDir, Path.Combine(targetDir, Path.GetFileName(subDir)));
+            }
+            catch { }
+        }
+    }
+
+    private static void ClearReadOnlyAttributesSafe(string dir)
+    {
+        foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+        {
+            try
+            {
+                FileAttributes attr = File.GetAttributes(file);
+                if ((attr & FileAttributes.ReadOnly) != 0)
+                    File.SetAttributes(file, attr & ~FileAttributes.ReadOnly);
+            }
+            catch { }
+        }
     }
 
     public static bool TryLaunchBrowserExtensionManager(BrowserExtensionRiskInfo ext, out string statusMessage)

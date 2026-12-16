@@ -294,12 +294,32 @@ public sealed class FixAction
     public required SpecialistArea Specialist { get; init; }
     public required string TitleEn { get; init; }
     public required string TitleKh { get; init; }
+    public string SymptomEn { get; init; } = "";
+    public string SymptomKh { get; init; } = "";
     public required string DescriptionEn { get; init; }
     public required string DescriptionKh { get; init; }
     public required string SafetyGuaranteeEn { get; init; }
     public required string SafetyGuaranteeKh { get; init; }
     public FixRiskLevel RiskLevel { get; init; }
     public bool RequiresAdmin { get; init; }
+}
+
+public sealed class OutdatedAppInfo
+{
+    public required string Name { get; init; }
+    public required string PackageId { get; init; }
+    public required string CurrentVersion { get; init; }
+    public required string AvailableVersion { get; init; }
+    public string Source { get; init; } = "winget";
+}
+
+public sealed class ExtensionDeleteResult
+{
+    public int RemovedCount { get; init; }
+    public int FailedCount { get; init; }
+    public string BackupVaultDir { get; init; } = "-";
+    public string SummaryEn { get; init; } = "";
+    public string SummaryKh { get; init; } = "";
 }
 
 public sealed class ActionExecutionResult

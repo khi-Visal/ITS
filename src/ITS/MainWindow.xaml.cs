@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private DesktopEnvironmentInfo? _lastDesktopEnv;
     private List<DiagnosticIssue> _lastIssues = [];
     private List<InstalledAppInfo> _installedAppsCache = [];
+    private List<OutdatedAppInfo> _outdatedAppsCache = [];
     private List<ServiceStatusInfo> _servicesCache = [];
     private List<CctvDeviceInfo> _lastCctvDevices = [];
     private List<LanDeviceInfo> _lastLanDevices = [];
@@ -39,6 +40,7 @@ public partial class MainWindow : Window
     private List<WifiCredentialInfo> _lastWifi = [];
     private CyberAuditReport? _lastCyberReport;
     private FileInspectionResult? _lastFileInspection;
+    private Button? _lastHoveredGuideButton;
     private string _repairCategoryFilter = "All";
     private string _repairSearchQuery = "";
     private string _lastSymptomKey = "";
@@ -47,6 +49,7 @@ public partial class MainWindow : Window
     private string _lastPortsSig = "";
     private string _lastServicesSig = "";
     private DateTime _lastFocusSyncUtc = DateTime.MinValue;
+    private bool _hasScannedOutdatedApps;
     private bool _showExposedPortsOnly;
     private bool _isLightTheme;
     private bool _isBusy;
@@ -667,7 +670,7 @@ public partial class MainWindow : Window
             : L.T("Exposed (LAN) Only", "បង្ហាញតែ Port បើកក្រៅ");
 
         // Software & Tools View
-        LblSoftwareHeader.Text = L.T("Software & Tools — 1-Click Official Winget Deployer, Inventory & Services", "កម្មវិធី & ឧបករណ៍ — ដំឡើងកម្មវិធីផ្លូវការ ១-ចុច, បញ្ជីកម្មវិធី & Services");
+        LblSoftwareHeader.Text = L.T("Software & Tools — App Update Center, 1-Click Winget Deployer, Inventory & Services", "កម្មវិធី & ឧបករណ៍ — ឆែក/Update កម្មវិធីចាស់ៗ, ដំឡើងកម្មវិធីផ្លូវការ ១-ចុច & Services");
         LblAdminConsolesTitle.Text = L.T("⚙️ Essential Windows Engineering & Admin Tools", "⚙️ ផ្លូវកាត់បើកឧបករណ៍គ្រប់គ្រង Windows សំខាន់ៗ");
         BtnToolDevMgmt.Content = L.T("🔌 Device Manager", "🔌 គ្រប់គ្រង Driver (Device Mgr)");
         BtnToolDiskMgmt.Content = L.T("💽 Disk Management", "💽 គ្រប់គ្រងថាស (Disk Mgmt)");
@@ -681,7 +684,21 @@ public partial class MainWindow : Window
         BtnToolMstsc.Content = L.T("🖥️ Remote Desktop (mstsc)", "🖥️ បញ្ជាពីចម្ងាយ (Remote)");
         BtnToolResmon.Content = L.T("📊 Resource Monitor", "📊 តាមដានធនធានម៉ាស៊ីន");
         BtnToolMsinfo.Content = L.T("ℹ️ System Info (msinfo32)", "ℹ️ ព័ត៌មានម៉ាស៊ីនលម្អិត");
-        BtnToolWinget.Content = L.T("🔍 Winget Outdated Apps", "🔍 ពិនិត្យកម្មវិធីត្រូវ Update");
+        BtnToolWinget.Content = L.T("🔍 Check App Updates", "🔍 ពិនិត្យកម្មវិធីត្រូវ Update");
+
+        LblUpdaterTitle.Text = L.T(
+            "🔄 Outdated Software Update Center (Update One-by-One or Update All)",
+            "🔄 មជ្ឈមណ្ឌលឆែក និង Update កម្មវិធីចាស់ៗលើម៉ាស៊ីន (Update ម្តងមួយៗ ឬ Update ទាំងអស់)");
+        TxtUpdaterDesc.Text = L.T(
+            "Checks all installed apps (Chrome, Zoom, AnyDesk, WinRAR, Telegram, VC++...) against official Microsoft Winget to fix old bugs & security vulnerabilities.",
+            "សម្រាប់ឆែកមើលកម្មវិធីលើម៉ាស៊ីន (Chrome, Zoom, AnyDesk, WinRAR, Telegram, VC++...) ដែលមិនទាន់ Update កំណែថ្មី ដើម្បីបំបាត់បញ្ហាគាំង និងបិទចន្លោះប្រហោងមេរោគ។");
+        BtnScanOutdatedApps.Content = L.T("🔍 Check App Updates", "🔍 ពិនិត្យកម្មវិធីត្រូវ Update");
+        ColUpdName.Text = L.T("APPLICATION", "ឈ្មោះកម្មវិធី");
+        ColUpdId.Text = L.T("PACKAGE ID", "លេខកូដកញ្ចប់");
+        ColUpdVer.Text = L.T("CURRENT ➜ NEW VERSION", "ជំនាន់ចាស់ ➜ ជំនាន់ថ្មី");
+        ColUpdAct.Text = L.T("UPDATE", "ធ្វើបច្ចុប្បន្នភាព");
+        RenderOutdatedApps();
+
         LblWingetDeployTitle.Text = L.T("🚀 1-Click Official IT & Office Software Quick-Installer (Microsoft Winget)", "🚀 ដំឡើងកម្មវិធីការងារសំខាន់ៗរហ័ស ១-ចុច (ប្រភពផ្លូវការ Microsoft Winget គ្មានមេរោគ)");
         TxtWingetDeploySub.Text = L.T(
             "Installs 100% genuine, digitally-signed packages directly from official vendor repositories via Microsoft Winget.",
@@ -805,6 +822,7 @@ public partial class MainWindow : Window
         TxtEmptyConnections.Text = L.T("✔ No active external TCP connections at this moment.", "✔ គ្មានការភ្ជាប់អ៊ីនធឺណិតចេញក្រៅសកម្មនៅពេលនេះទេ។");
         TxtEmptyExtensions.Text = L.T("✔ Clean! Zero browser extensions found across Chrome, Brave, Edge, Vivaldi & Opera.", "✔ ស្អាតល្អ! ពុំមាន Browser Extension ណាមួយនៅសល់ក្នុង Chrome, Brave, Edge, Vivaldi ឬ Opera ឡើយ។");
         TxtEmptyStartup.Text = L.T("✔ Startup Registry is clean — zero auto-run entries registered.", "✔ បញ្ជី Startup Registry ស្អាតល្អ — គ្មានកម្មវិធីបើកស្វ័យប្រវត្តិឡើយ។");
+        ResetSmartGuideDefault();
 
         // Audit View
         LblAuditHeader.Text = L.T("Safety Guardrails & Live Activity Console", "គោលការណ៍ការពារឯកសារ និងកំណត់ត្រាសកម្មភាព");
@@ -1409,24 +1427,35 @@ public partial class MainWindow : Window
             items = items.Where(a =>
                 a.TitleEn.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 a.TitleKh.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.SymptomEn.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.SymptomKh.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 a.DescriptionEn.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 a.DescriptionKh.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 a.Id.Contains(q, StringComparison.OrdinalIgnoreCase));
         }
 
-        var list = items.Select(a => new RepairDisplayItem
+        string symPrefix = L.T("🎯 When you see: ", "🎯 ប្រើពេលមានបញ្ហា៖ ");
+        string purpPrefix = L.T("⚡ What it does: ", "⚡ ធ្វើដើម្បីអ្វី៖ ");
+
+        var list = items.Select(a =>
         {
-            Id = a.Id,
-            Title = L.Current == AppLanguage.Kh ? a.TitleKh : a.TitleEn,
-            Description = L.Current == AppLanguage.Kh ? a.DescriptionKh : a.DescriptionEn,
-            SafetyGuarantee = $"🛡 {(L.Current == AppLanguage.Kh ? a.SafetyGuaranteeKh : a.SafetyGuaranteeEn)}",
-            BadgeText = a.RequiresAdmin ? "ADMIN" : (a.RiskLevel == FixRiskLevel.ReadOnly ? "VIEW" : L.T("SAFE", "សុវត្ថិភាព")),
-            BadgeBg = a.RequiresAdmin
-                ? BrushHex("#B45309")
-                : a.RiskLevel == FixRiskLevel.ReadOnly
-                    ? BrushHex("#2563EB")
-                    : BrushHex("#059669"),
-            RunLabel = L.T("Run Safely", "ដំណើរការ")
+            string sym = L.Current == AppLanguage.Kh ? a.SymptomKh : a.SymptomEn;
+            string desc = L.Current == AppLanguage.Kh ? a.DescriptionKh : a.DescriptionEn;
+            return new RepairDisplayItem
+            {
+                Id = a.Id,
+                Title = L.Current == AppLanguage.Kh ? a.TitleKh : a.TitleEn,
+                SymptomDisplay = $"{symPrefix}{sym}",
+                PurposeDisplay = $"{purpPrefix}{desc}",
+                SafetyGuarantee = $"🛡 {(L.Current == AppLanguage.Kh ? a.SafetyGuaranteeKh : a.SafetyGuaranteeEn)}",
+                BadgeText = a.RequiresAdmin ? "ADMIN" : (a.RiskLevel == FixRiskLevel.ReadOnly ? "VIEW" : L.T("SAFE", "សុវត្ថិភាព")),
+                BadgeBg = a.RequiresAdmin
+                    ? BrushHex("#B45309")
+                    : a.RiskLevel == FixRiskLevel.ReadOnly
+                        ? BrushHex("#2563EB")
+                        : BrushHex("#059669"),
+                RunLabel = L.T("Run Safely", "ដំណើរការ")
+            };
         }).ToList();
 
         TxtRepairsMatchCount.Text = L.T($"({list.Count}/{RepairEngine.Catalog.Count})", $"({list.Count}/{RepairEngine.Catalog.Count} មុខងារ)");
@@ -1939,9 +1968,21 @@ public partial class MainWindow : Window
                 : BrushHex("#26375E")
         }).ToList();
 
-        string openBrLbl = L.T("🌐 Open in Browser", "🌐 បើកក្នុង Browser");
-        string openFlLbl = L.T("📂 Open Folder", "📂 បើកថត File");
-        BdEmptyExtensions.Visibility = rep.BrowserExtensions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        string openBrLbl = L.T("🌐 Browser", "🌐 Browser");
+        string openFlLbl = L.T("📂 Folder", "📂 ថត File");
+        string delExtLbl = L.T("🗑️ Delete", "🗑️ លុប");
+
+        bool hasAnyExt = rep.BrowserExtensions.Count > 0;
+        PnlExtBulkActions.Visibility = hasAnyExt ? Visibility.Visible : Visibility.Collapsed;
+        BtnDeleteRiskyExt.Visibility = rep.HighRiskExtensionsCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BtnDeleteRiskyExt.Content = L.T(
+            $"⚠ Delete Risky Only ({rep.HighRiskExtensionsCount})",
+            $"⚠ លុបតែ Extension សង្ស័យ ({rep.HighRiskExtensionsCount})");
+        BtnDeleteAllExt.Content = L.T(
+            $"🗑️ Delete All Extensions ({rep.BrowserExtensions.Count})",
+            $"🗑️ លុបទាំងអស់ ({rep.BrowserExtensions.Count})");
+
+        BdEmptyExtensions.Visibility = !hasAnyExt ? Visibility.Visible : Visibility.Collapsed;
         BrowserExtListControl.ItemsSource = rep.BrowserExtensions.Select(e =>
         {
             bool disabled = !e.IsEnabledInBrowser;
@@ -1983,9 +2024,105 @@ public partial class MainWindow : Window
                     : (_isLightTheme ? BrushHex("#CBD5E1") : BrushHex("#26375E")),
                 PermsText = $"{(L.Current == AppLanguage.Kh ? e.RiskNoteKh : e.RiskNoteEn)} • {e.PermissionsSummary}",
                 OpenBrowserLabel = openBrLbl,
-                OpenFolderLabel = openFlLbl
+                OpenFolderLabel = openFlLbl,
+                DeleteExtLabel = delExtLbl
             };
         }).ToList();
+    }
+
+    // === 1-CLICK SINGLE, RISKY & DELETE ALL BROWSER EXTENSIONS (WITH REVERSIBLE VAULT BACKUP) ===
+
+    private async void BtnDeleteSingleExt_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || sender is not FrameworkElement el || el.Tag is not BrowserExtensionRiskInfo ext)
+            return;
+
+        if (!CyberSecurityEngine.IsExtensionStillInstalled(ext))
+        {
+            await RunSilentLiveSyncAsync("self-heal");
+            TxtBottomStatus.Text = L.T(
+                $"✔ '{ext.Name}' was already removed — list auto-updated!",
+                $"✔ '{ext.Name}' ត្រូវបានលុបរួចហើយ — បានធ្វើបច្ចុប្បន្នភាពបញ្ជីស្វ័យប្រវត្តិ!");
+            return;
+        }
+
+        await ExecuteDeleteExtensionsUIAsync([ext], modeLabelEn: $"'{ext.Name}' ({ext.Browser})", modeLabelKh: $"'{ext.Name}' ({ext.Browser})");
+    }
+
+    private async void BtnDeleteRiskyExt_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || _lastCyberReport == null) return;
+        var risky = _lastCyberReport.BrowserExtensions.Where(x => x.IsHighRisk).ToList();
+        if (risky.Count == 0) return;
+
+        await ExecuteDeleteExtensionsUIAsync(
+            risky,
+            modeLabelEn: $"All {risky.Count} High-Risk Cookie/Site Extensions",
+            modeLabelKh: $"Extension សង្ស័យទាំង {risky.Count} (ដែលមានសិទ្ធិអាន Cookies/វេបសាយ)");
+    }
+
+    private async void BtnDeleteAllExt_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || _lastCyberReport == null) return;
+        var all = _lastCyberReport.BrowserExtensions.ToList();
+        if (all.Count == 0) return;
+
+        await ExecuteDeleteExtensionsUIAsync(
+            all,
+            modeLabelEn: $"ALL {all.Count} Browser Extensions",
+            modeLabelKh: $"Browser Extensions ទាំងអស់ចំនួន {all.Count}");
+    }
+
+    private async Task ExecuteDeleteExtensionsUIAsync(List<BrowserExtensionRiskInfo> targets, string modeLabelEn, string modeLabelKh)
+    {
+        var runningBrowsers = CyberSecurityEngine.GetRunningTargetBrowsers(targets);
+        string sampleList = string.Join("\n• ", targets.Take(8).Select(x => $"[{x.Browser} • {x.ProfileName}] {x.Name} v{x.Version}"));
+        if (targets.Count > 8)
+            sampleList += $"\n• ... (+{targets.Count - 8} more)";
+
+        string browserCloseNoteEn = runningBrowsers.Count > 0
+            ? $"\n\nNote: {string.Join(", ", runningBrowsers)} is currently open and will close briefly so Windows releases extension file locks."
+            : "";
+        string browserCloseNoteKh = runningBrowsers.Count > 0
+            ? $"\n\nចំណាំ៖ កម្មវិធី {string.Join(", ", runningBrowsers)} កំពុងបើក — ប្រព័ន្ធនឹងបិទ Browser នោះបណ្តោះអាសន្នសិន ដើម្បីលុប Extensions ចេញដាច់ ១០០% ដោយមិនជាប់សោ។"
+            : "";
+
+        bool ok = ItsDialog.Confirm(
+            this,
+            L.T($"Remove {modeLabelEn}", $"លុប {modeLabelKh}"),
+            L.T("Browser Extension Cleanup & Vault Backup", "ការសម្អាត Browser Extensions និងរក្សាទុក Backup"),
+            L.T(
+                $"Permanently remove {targets.Count} extension(s) from browser profile folders?\n\n• {sampleList}{browserCloseNoteEn}",
+                $"តើអ្នកចង់លុប Browser Extension ចំនួន {targets.Count} ចេញពីម៉ាស៊ីនមែនទេ?\n\n• {sampleList}{browserCloseNoteKh}"),
+            L.T(
+                "Reversible backup saved in ITS Vault first. Bookmarks, passwords, history & personal files are NEVER touched.",
+                "រាល់ Extension ដែលលុបត្រូវបាន Backup ទុកក្នុង ITS Vault ជាមុនជានិច្ច។ មិនប៉ះពាល់ Password, Bookmark ឬឯកសារផ្ទាល់ខ្លួនឡើយ។"),
+            "🗑️");
+
+        if (!ok) return;
+
+        SetBusy(true, L.T($"Backing up to Vault & removing {targets.Count} browser extension(s)...", $"កំពុង Backup ទុកក្នុង Vault និងលុប Extension ចំនួន {targets.Count}..."));
+        try
+        {
+            var res = await CyberSecurityEngine.DeleteBrowserExtensionsAsync(targets, closeRunningBrowsers: true);
+            string summary = L.Current == AppLanguage.Kh ? res.SummaryKh : res.SummaryEn;
+            AppendConsole($"[EXT-DELETE] Removed={res.RemovedCount}, Skipped={res.FailedCount} | Vault={res.BackupVaultDir}");
+
+            SetBusy(false, summary);
+            await RunSilentLiveSyncAsync("self-heal");
+
+            ItsDialog.Info(
+                this,
+                L.T("Browser Extensions Removed", "លទ្ធផលលុប Browser Extensions"),
+                summary,
+                res.FailedCount == 0,
+                $"Vault Backup Folder:\n{res.BackupVaultDir}");
+        }
+        finally
+        {
+            SetBusy(false, TxtBottomStatus.Text);
+            ProgressBanner.Visibility = Visibility.Collapsed;
+        }
     }
 
     private async void BtnBrowseSuspectFile_Click(object sender, RoutedEventArgs e)
@@ -2245,13 +2382,25 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (actionId.Equals("winget-check", StringComparison.OrdinalIgnoreCase))
+        {
+            NavSoftware.IsChecked = true;
+            await ScanOutdatedAppsUIAsync();
+            return;
+        }
+
         FixAction? action = RepairEngine.FindById(actionId);
         if (action == null) return;
 
         if (action.RiskLevel != FixRiskLevel.ReadOnly)
         {
             string title = L.Current == AppLanguage.Kh ? action.TitleKh : action.TitleEn;
+            string sym = L.Current == AppLanguage.Kh ? action.SymptomKh : action.SymptomEn;
             string desc = L.Current == AppLanguage.Kh ? action.DescriptionKh : action.DescriptionEn;
+            string fullExplanation = !string.IsNullOrWhiteSpace(sym)
+                ? $"{L.T("🎯 Target Problem / Symptom:", "🎯 បញ្ហាដែលត្រូវដោះស្រាយ៖")}\n{sym}\n\n{L.T("⚡ What This Fix Does:", "⚡ មុខងារនេះធ្វើដើម្បីអ្វី៖")}\n{desc}"
+                : desc;
+
             string safety = L.Current == AppLanguage.Kh ? action.SafetyGuaranteeKh : action.SafetyGuaranteeEn;
             if (action.RequiresAdmin && !CommandRunner.IsAdministrator())
             {
@@ -2261,8 +2410,8 @@ public partial class MainWindow : Window
             bool confirm = ItsDialog.Confirm(
                 this,
                 title,
-                L.T("ITS — Safe Confirmation", "ITS — ការបញ្ជាក់សុវត្ថិភាព"),
-                desc,
+                L.T("ITS — Match Problem & Confirm Safe Fix", "ITS — ផ្ទៀងផ្ទាត់បញ្ហា & បញ្ជាក់ការជួសជុលដោយសុវត្ថិភាព"),
+                fullExplanation,
                 safety,
                 action.RequiresAdmin ? "🛡️" : "⚡");
 
@@ -2463,7 +2612,224 @@ public partial class MainWindow : Window
         }).ToList();
     }
 
-    // === SOFTWARE & TOOLS HANDLERS (INCLUDING 1-CLICK OFFICIAL WINGET DEPLOYER) ===
+    // === SOFTWARE & TOOLS HANDLERS (INTERACTIVE OUTDATED APP UPDATER + 1-CLICK WINGET DEPLOYER) ===
+
+    private async void BtnScanOutdatedApps_Click(object sender, RoutedEventArgs e)
+    {
+        if (NavSoftware.IsChecked != true)
+            NavSoftware.IsChecked = true;
+        await ScanOutdatedAppsUIAsync();
+    }
+
+    private async Task ScanOutdatedAppsUIAsync()
+    {
+        if (_isBusy) return;
+        SetBusy(true, L.T(
+            "Scanning installed software for available updates via Microsoft Winget...",
+            "កំពុងស្កេនរកកម្មវិធីលើម៉ាស៊ីនដែលមិនទាន់បាន Update កំណែថ្មី..."));
+        try
+        {
+            _outdatedAppsCache = await RepairEngine.ScanOutdatedWingetAppsAsync();
+            _hasScannedOutdatedApps = true;
+            RenderOutdatedApps();
+            AppendConsole($"[APP-UPDATE-SCAN] Found {_outdatedAppsCache.Count} outdated application(s).");
+            TxtBottomStatus.Text = _outdatedAppsCache.Count > 0
+                ? L.T(
+                    $"Found {_outdatedAppsCache.Count} outdated app(s) — click Update one-by-one or Update All!",
+                    $"រកឃើញកម្មវិធីត្រូវ Update ចំនួន {_outdatedAppsCache.Count} — អាចចុច Update ម្តងមួយៗ ឬចុច Update ទាំងអស់!")
+                : L.T(
+                    "✔ All installed applications are up to date!",
+                    "✔ កម្មវិធីទាំងអស់លើម៉ាស៊ីនគឺជាកំណែថ្មីចុងក្រោយរួចរាល់!");
+        }
+        catch (Exception ex)
+        {
+            AppendConsole($"[APP-UPDATE-ERROR] {ex.Message}");
+        }
+        finally
+        {
+            SetBusy(false, TxtBottomStatus.Text);
+            ProgressBanner.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void RenderOutdatedApps()
+    {
+        if (OutdatedAppsListControl == null) return;
+
+        int count = _outdatedAppsCache.Count;
+        TxtUpdaterCount.Text = _hasScannedOutdatedApps
+            ? L.T($"({count} update(s) available)", $"({count} កម្មវិធីត្រូវ Update)")
+            : "";
+
+        BtnUpdateAllApps.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BtnUpdateAllApps.Content = L.T($"⚡ Update All ({count})", $"⚡ Update ទាំងអស់ ({count})");
+
+        BdOutdatedTableHeader.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (count == 0)
+        {
+            BdEmptyOutdated.Visibility = Visibility.Visible;
+            if (_hasScannedOutdatedApps)
+            {
+                BdEmptyOutdated.BorderBrush = BrushHex("#10B981");
+                TxtEmptyOutdated.Foreground = AccentGoodText;
+                TxtEmptyOutdated.Text = L.T(
+                    "✔ All installed applications checked via Winget are completely up to date!",
+                    "✔ ល្អប្រសើរ! កម្មវិធីទាំងអស់លើម៉ាស៊ីនគឺជាជំនាន់ថ្មីចុងក្រោយរួចរាល់!");
+            }
+            else
+            {
+                BdEmptyOutdated.BorderBrush = (Brush)FindResource("BorderSubtleBrush");
+                TxtEmptyOutdated.Foreground = (Brush)FindResource("TextSecondaryBrush");
+                TxtEmptyOutdated.Text = L.T(
+                    "Click '🔍 Check App Updates' to scan for outdated applications on this PC, then update them one-by-one or click '⚡ Update All'.",
+                    "ចុចប៊ូតុង '🔍 ពិនិត្យកម្មវិធីត្រូវ Update' ដើម្បីឆែកមើលកម្មវិធីដែលនៅប្រើជំនាន់ចាស់ រួចអាចចុច '⬆ Update' ម្តងមួយៗ ឬចុច '⚡ Update ទាំងអស់' តែម្តង។");
+            }
+            OutdatedAppsListControl.ItemsSource = null;
+            return;
+        }
+
+        BdEmptyOutdated.Visibility = Visibility.Collapsed;
+        string updBtnLbl = L.T("⬆ Update", "⬆ Update");
+        OutdatedAppsListControl.ItemsSource = _outdatedAppsCache.Select(a => new
+        {
+            SourceApp = a,
+            a.Name,
+            a.PackageId,
+            VersionTransition = $"{a.CurrentVersion}  ➜  {a.AvailableVersion}",
+            UpdateBtnLabel = updBtnLbl
+        }).ToList();
+    }
+
+    private async void BtnUpdateSingleApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || sender is not FrameworkElement el || el.Tag is not OutdatedAppInfo app)
+            return;
+
+        bool confirm = ItsDialog.Confirm(
+            this,
+            L.T($"Update: {app.Name}", $"Update កម្មវិធី៖ {app.Name}"),
+            $"{app.CurrentVersion}  ➜  {app.AvailableVersion}",
+            L.T(
+                $"🎯 Problem: '{app.Name}' is running an older version ({app.CurrentVersion}).\n\n⚡ Action: Download and install official update {app.AvailableVersion} ({app.PackageId}) via Microsoft Winget?",
+                $"🎯 បញ្ហា៖ កម្មវិធី '{app.Name}' កំពុងប្រើកំណែចាស់ ({app.CurrentVersion})។\n\n⚡ ធ្វើដើម្បីអ្វី៖ ទាញយក និង Update ទៅជំនាន់ថ្មីផ្លូវការ {app.AvailableVersion} ({app.PackageId}) ដោយស្វ័យប្រវត្តិ?"),
+            L.T("100% official vendor update — user data, settings & documents stay intact.", "ជាកញ្ចប់ Update ផ្លូវការ 100% — ទិន្នន័យការងារ និងការកំណត់ក្នុងកម្មវិធីនៅរក្សាដដែល។"),
+            "⬆");
+
+        if (!confirm) return;
+
+        SetBusy(true, L.T(
+            $"Updating {app.Name} ({app.CurrentVersion} -> {app.AvailableVersion})...",
+            $"កំពុង Update កម្មវិធី {app.Name} ({app.CurrentVersion} -> {app.AvailableVersion})..."));
+        try
+        {
+            var res = await RepairEngine.UpgradeWingetPackageAsync(app.PackageId, app.Name);
+            string msg = L.Current == AppLanguage.Kh ? res.SummaryKh : res.SummaryEn;
+            AppendConsole($"[APP-UPDATE: {app.PackageId}] {(res.Success ? "OK" : "NOTICE")} - {res.SummaryEn}");
+            if (!string.IsNullOrWhiteSpace(res.OutputLog))
+                AppendConsole(res.OutputLog);
+
+            if (res.Success)
+            {
+                _outdatedAppsCache.RemoveAll(x => x.PackageId.Equals(app.PackageId, StringComparison.OrdinalIgnoreCase));
+                RenderOutdatedApps();
+                if (_installedAppsCache.Count > 0)
+                    await LoadInstalledAppsAsync();
+            }
+
+            ItsDialog.Info(this, app.Name, msg, res.Success, res.OutputLog);
+            TxtBottomStatus.Text = msg;
+        }
+        finally
+        {
+            SetBusy(false, TxtBottomStatus.Text);
+            ProgressBanner.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private async void BtnUpdateAllApps_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || _outdatedAppsCache.Count == 0) return;
+
+        var queue = _outdatedAppsCache
+            .Where(a => !a.PackageId.Equals("ITS.PRO", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (queue.Count == 0) return;
+
+        string sample = string.Join("\n• ", queue.Take(8).Select(a => $"{a.Name} ({a.CurrentVersion} ➜ {a.AvailableVersion})"));
+        if (queue.Count > 8)
+            sample += $"\n• ... (+{queue.Count - 8} more)";
+
+        bool confirm = ItsDialog.Confirm(
+            this,
+            L.T($"Update All {queue.Count} Outdated Apps", $"Update កម្មវិធីទាំងអស់ ({queue.Count} កម្មវិធី)"),
+            L.T("Batch Official Microsoft Winget Updater", "ប្រព័ន្ធ Update កម្មវិធីផ្លូវការស្វ័យប្រវត្តិទាំងអស់"),
+            L.T(
+                $"Update all {queue.Count} outdated application(s) sequentially?\n\n• {sample}",
+                $"តើអ្នកចង់ Update កម្មវិធីចាស់ៗទាំង {queue.Count} ទៅកាន់ជំនាន់ថ្មីចុងក្រោយដោយស្វ័យប្រវត្តិមែនទេ?\n\n• {sample}"),
+            L.T(
+                "Each updated app disappears from the list live as it finishes; user files & app settings remain intact.",
+                "កម្មវិធីនីមួយៗនឹងដកចេញពីបញ្ជីផ្ទាល់ភ្លាមៗពេល Update ចប់ ហើយទិន្នន័យការងារទាំងអស់នៅរក្សាដដែល។"),
+            "⚡");
+
+        if (!confirm) return;
+
+        int okCount = 0;
+        int skipCount = 0;
+        List<string> skippedNames = [];
+
+        SetBusy(true, L.T($"Updating {queue.Count} applications...", $"កំពុងចាប់ផ្តើម Update កម្មវិធីទាំង {queue.Count}..."));
+        try
+        {
+            for (int i = 0; i < queue.Count; i++)
+            {
+                var app = queue[i];
+                string stepMsg = L.T(
+                    $"[{i + 1}/{queue.Count}] Updating {app.Name} ({app.CurrentVersion} ➜ {app.AvailableVersion})...",
+                    $"[{i + 1}/{queue.Count}] កំពុង Update {app.Name} ({app.CurrentVersion} ➜ {app.AvailableVersion})...");
+                TxtProgressStatus.Text = stepMsg;
+                TxtBottomStatus.Text = stepMsg;
+
+                var res = await RepairEngine.UpgradeWingetPackageAsync(app.PackageId, app.Name);
+                AppendConsole($"[UPDATE-ALL {i + 1}/{queue.Count}: {app.PackageId}] {(res.Success ? "OK" : "SKIP")} - {res.SummaryEn}");
+
+                if (res.Success)
+                {
+                    okCount++;
+                    _outdatedAppsCache.RemoveAll(x => x.PackageId.Equals(app.PackageId, StringComparison.OrdinalIgnoreCase));
+                    RenderOutdatedApps();
+                }
+                else
+                {
+                    skipCount++;
+                    skippedNames.Add(app.Name);
+                }
+            }
+
+            if (_installedAppsCache.Count > 0)
+                await LoadInstalledAppsAsync();
+
+            string finalSummary = skipCount == 0
+                ? L.T(
+                    $"✔ Successfully updated all {okCount} application(s) to their latest versions!",
+                    $"✔ បាន Update កម្មវិធីទាំង {okCount} ទៅជំនាន់ថ្មីចុងក្រោយដោយជោគជ័យ ១០០%!")
+                : L.T(
+                    $"Updated {okCount} app(s) cleanly. {skipCount} currently-open app(s) were skipped ({string.Join(", ", skippedNames.Take(5))}) — close them and click Update.",
+                    $"បាន Update ជោគជ័យ {okCount} កម្មវិធី! (នៅសល់ {skipCount} កម្មវិធីដែលកំពុងបើកដំណើរការ៖ {string.Join(", ", skippedNames.Take(5))} — សូមបិទវាសិនរួចចុច Update)។");
+
+            TxtBottomStatus.Text = finalSummary;
+            ItsDialog.Info(
+                this,
+                L.T("Software Update Summary", "លទ្ធផល Update កម្មវិធី"),
+                finalSummary,
+                isSuccess: okCount > 0 || skipCount == 0);
+        }
+        finally
+        {
+            SetBusy(false, TxtBottomStatus.Text);
+            ProgressBanner.Visibility = Visibility.Collapsed;
+        }
+    }
 
     private void BtnLaunchTool_Click(object sender, RoutedEventArgs e)
     {
@@ -3140,6 +3506,279 @@ public partial class MainWindow : Window
         TxtConsoleLog.ScrollToEnd();
     }
 
+    // === SMART INTERACTIVE HOVER ACTION GUIDE (EXPLAINS SYMPTOM/PROBLEM & PURPOSE FOR EVERY BUTTON!) ===
+
+    private void ResetSmartGuideDefault()
+    {
+        if (TxtGuideBadge == null) return;
+        _lastHoveredGuideButton = null;
+        TxtGuideBadge.Text = L.T("💡 SMART GUIDE", "💡 ពន្យល់មុខងារ");
+        TxtGuideSymptom.Text = L.T(
+            "🎯 Hover your mouse over any button to see the exact PC symptom/problem it solves...",
+            "🎯 ដាក់ Mouse លើប៊ូតុងណាមួយ ដើម្បីមើលថាវាប្រើសម្រាប់ដោះស្រាយបញ្ហាអ្វីឱ្យចំគោលដៅពិត...");
+        TxtGuidePurpose.Text = L.T(
+            "⚡ And see clearly what action it performs and why — zero guesswork for IT Support!",
+            "⚡ និងដឹងច្បាស់ថានៅពេលចុចដំណើរការ វានឹងជួយជួសជុល ឬការពារអ្វីខ្លះលើកុំព្យូទ័រ។");
+    }
+
+    private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (TxtGuideBadge == null) return;
+        Button? btn = FindAncestor<Button>(e.OriginalSource as DependencyObject);
+        if (btn == _lastHoveredGuideButton) return;
+        _lastHoveredGuideButton = btn;
+
+        if (btn == null)
+        {
+            ResetSmartGuideDefault();
+            return;
+        }
+
+        if (TryResolveButtonGuide(btn, out string badge, out string symptom, out string purpose))
+        {
+            string symPrefix = L.T("🎯 Problem: ", "🎯 ប្រើពេលមានបញ្ហា៖ ");
+            string purpPrefix = L.T("⚡ Purpose: ", "⚡ ធ្វើដើម្បីអ្វី៖ ");
+            TxtGuideBadge.Text = $"💡 {badge}";
+            TxtGuideSymptom.Text = $"{symPrefix}{symptom}";
+            TxtGuidePurpose.Text = $"{purpPrefix}{purpose}";
+
+            if (btn.ToolTip is not string existingTip || !existingTip.StartsWith("🎯"))
+            {
+                btn.ToolTip = $"{symPrefix}{symptom}\n{purpPrefix}{purpose}";
+            }
+        }
+    }
+
+    private static bool TryResolveButtonGuide(Button btn, out string badge, out string symptom, out string purpose)
+    {
+        badge = "";
+        symptom = "";
+        purpose = "";
+
+        if (btn.Tag is string tag && !string.IsNullOrWhiteSpace(tag))
+        {
+            FixAction? fa = RepairEngine.FindById(tag);
+            if (fa != null)
+            {
+                badge = L.Current == AppLanguage.Kh ? fa.TitleKh : fa.TitleEn;
+                symptom = L.Current == AppLanguage.Kh ? fa.SymptomKh : fa.SymptomEn;
+                purpose = L.Current == AppLanguage.Kh ? fa.DescriptionKh : fa.DescriptionEn;
+                return true;
+            }
+
+            if (tag.Contains('|'))
+            {
+                string[] parts = tag.Split('|', 2);
+                string appTitle = parts.Length > 1 ? parts[1] : parts[0];
+                badge = appTitle;
+                symptom = L.T(
+                    $"Fresh Windows PC or user needs genuine '{appTitle}' without risking fake/adware download sites.",
+                    $"ម៉ាស៊ីនទើបឈូស Windows ថ្មី ឬត្រូវការកម្មវិធី '{appTitle}' ដោយមិនបាច់ចូលវេបសាយទាញប៉ះមេរោគ។");
+                purpose = L.T(
+                    $"Downloads & installs 100% official digitally-signed '{appTitle}' silently via Microsoft Winget.",
+                    $"ទាញយកនិងដំឡើងកម្មវិធី '{appTitle}' ផ្លូវការសុទ្ធ 100% ដោយស្វ័យប្រវត្តិតាម Microsoft Winget។");
+                return true;
+            }
+
+            switch (tag.ToLowerInvariant())
+            {
+                case "devmgmt.msc":
+                    badge = L.T("Device Manager", "គ្រប់គ្រង Driver");
+                    symptom = L.T("Wi-Fi, Audio, USB, Camera, or GPU hardware has missing driver or yellow warning (!).", "ឧបករណ៍ Wi-Fi, សំឡេង, USB ឬ Camera មិនស្គាល់ Driver ឬលោតសញ្ញាឧទានលឿង (!)។");
+                    purpose = L.T("Opens Windows Device Manager to inspect, enable, update, or roll back drivers.", "បើកផ្ទាំង Device Manager ដើម្បីពិនិត្យ និងដំឡើង/ជួសជុល Driver ឱ្យចំឧបករណ៍។");
+                    return true;
+                case "diskmgmt.msc":
+                    badge = L.T("Disk Management", "គ្រប់គ្រងថាសផ្ទុក");
+                    symptom = L.T("New SSD/HDD doesn't show up in This PC, needs drive letter, or partition resize.", "ដាក់ SSD/HDD ថ្មីអត់ឃើញលោត Drive ឬចង់ចែក Partition / ប្តូរអក្សរ Drive (D:, E:)។");
+                    purpose = L.T("Opens Windows Disk Management to initialize, format, shrink, or assign drive letters.", "បើកឧបករណ៍គ្រប់គ្រង Partition និងកំណត់អក្សរ Drive ផ្លូវការរបស់ Windows។");
+                    return true;
+                case "services.msc":
+                    badge = "services.msc";
+                    symptom = L.T("Background Windows service (SQL, Spooler, AnyDesk, VPN) stopped or needs Startup type change.", "សេវាកម្មប្រព័ន្ធ (ដូចជា SQL, Printer Spooler, VPN) ឈប់ដើរ ឬចង់កំណត់ឱ្យបើកស្វ័យប្រវត្តិ។");
+                    purpose = L.T("Opens full Windows Services MMC console for advanced service configuration.", "បើកផ្ទាំងគ្រប់គ្រងសេវាកម្ម Windows Services ពេញលេញ។");
+                    return true;
+                case "eventvwr.msc":
+                    badge = L.T("Event Viewer", "កំណត់ត្រាកំហុស Logs");
+                    symptom = L.T("App or Windows crashes mysteriously and you need exact error timestamps & codes.", "កម្មវិធី ឬ Windows រលត់/គាំងដោយមិនដឹងមូលហេតុ ហើយត្រូវការឆែកមើលប្រវត្តិកូដកំហុស។");
+                    purpose = L.T("Opens Windows Event Viewer to inspect System, Application, and Security logs.", "បើកផ្ទាំង Event Viewer ដើម្បីវិភាគកំណត់ត្រា Error លម្អិតរបស់ Windows។");
+                    return true;
+                case "taskschd.msc":
+                    badge = L.T("Task Scheduler", "កម្មវិធីកំណត់ម៉ោង");
+                    symptom = L.T("Suspicious pop-up opens on a timer or scheduled backup/script isn't running.", "មានផ្ទាំងមេរោគ/ផ្សាយពាណិជ្ជកម្មលោតតាមម៉ោង ឬចង់ពិនិត្យការងារកំណត់ម៉ោងស្វ័យប្រវត្តិ។");
+                    purpose = L.T("Opens Windows Task Scheduler to inspect or disable scheduled background tasks.", "បើកពិនិត្យ និងបិទភារកិច្ចកំណត់ម៉ោងដែលលួចដំណើរការនៅផ្ទៃខាងក្រោយ។");
+                    return true;
+                case "ncpa.cpl":
+                    badge = L.T("Network Adapters", "កាតបណ្តាញ ncpa.cpl");
+                    symptom = L.T("Need to set Static IPv4 address, custom DNS (8.8.8.8 / 1.1.1.1), or VLAN/Adapter properties.", "ត្រូវការដាក់ Static IP, ប្តូរលេខ DNS (8.8.8.8) ឬបិទ/បើកកាត Wi-Fi និង Ethernet។");
+                    purpose = L.T("Opens classic Network Connections (ncpa.cpl) directly — 5x faster than Windows 11 Settings!", "បើកផ្ទាំងកាត Network (ncpa.cpl) ផ្ទាល់ភ្លាមៗ លឿនជាងការចូលតាម Settings ច្រើនដង។");
+                    return true;
+                case "appwiz.cpl":
+                    badge = L.T("Programs & Features", "លុបកម្មវិធី appwiz.cpl");
+                    symptom = L.T("Need classic Control Panel uninstaller or 'Turn Windows features on or off' (SMB1, Hyper-V, .NET 3.5).", "ចង់លុបកម្មវិធី ឬបើកមុខងារបន្ថែម Windows Features (ដូចជា .NET 3.5, SMB1, Hyper-V)។");
+                    purpose = L.T("Opens classic Programs and Features (appwiz.cpl) control panel directly.", "បើកផ្ទាំងគ្រប់គ្រងកម្មវិធី Classic Control Panel (appwiz.cpl) ភ្លាមៗ។");
+                    return true;
+                case "control printers":
+                    badge = L.T("Devices & Printers", "គ្រប់គ្រងព្រីនធ័រ");
+                    symptom = L.T("Need to add a TCP/IP network printer, change printer port, or set printing preferences.", "ចង់ភ្ជាប់ព្រីនធ័រតាម IP, កែ Port ព្រីនធ័រ ឬកំណត់ខ្នាតក្រដាសព្រីនគោល។");
+                    purpose = L.T("Opens Windows Printers & Scanners management panel.", "បើកផ្ទាំងគ្រប់គ្រង និងកំណត់ព្រីនធ័រទាំងអស់លើម៉ាស៊ីន។");
+                    return true;
+                case "mstsc.exe":
+                    badge = "Remote Desktop (RDP)";
+                    symptom = L.T("Need to remote into a Windows Server or workstation on the LAN/VPN.", "ត្រូវការភ្ជាប់ចូលគ្រប់គ្រងម៉ាស៊ីន Windows Server ឬម៉ាស៊ីនផ្សេងពីចម្ងាយ។");
+                    purpose = L.T("Launches Microsoft Remote Desktop Connection client (mstsc.exe).", "បើកកម្មវិធី Remote Desktop (mstsc.exe) ភ្លាមៗ។");
+                    return true;
+                case "resmon.exe":
+                    badge = "Resource Monitor";
+                    symptom = L.T("Disk is at 100% active time or unknown app is saturating LAN bandwidth.", "ថាស Disk ឡើង 100% ឬចង់ដឹងថាកម្មវិធីណាកំពុងទាញអ៊ីនធឺណិត និងអាន/សរសេរ File ច្រើនបំផុត។");
+                    purpose = L.T("Opens live Windows Resource Monitor (CPU, Disk I/O, Network TCP, Memory).", "បើកផ្ទាំងតាមដានសកម្មភាព CPU, Disk I/O និង Network លម្អិតផ្ទាល់។");
+                    return true;
+                case "msinfo32.exe":
+                    badge = "System Information";
+                    symptom = L.T("Need motherboard exact baseboard model, UEFI/Secure Boot mode, or DMA/IRQ hardware details.", "ចង់ឆែកមើលម៉ូដែល Mainboard, ស្ថានភាព BIOS UEFI / Secure Boot និងព័ត៌មានគ្រឿងម៉ាស៊ីនស៊ីជម្រៅ។");
+                    purpose = L.T("Opens official Windows System Information (msinfo32).", "បើកផ្ទាំងព័ត៌មានបច្ចេកទេសម៉ាស៊ីនពេញលេញ (msinfo32)។");
+                    return true;
+                case "slow":
+                case "net":
+                case "print":
+                case "hack":
+                case "media":
+                case "crash":
+                    badge = L.T("Smart Symptom Co-Pilot", "វិភាគរោគសញ្ញាឆ្លាតវៃ");
+                    symptom = L.T("User reports this symptom and you want instant live root-cause diagnosis & exact 1-click fix.", "អតិថិជន ឬបុគ្គលិកប្រាប់ថាជួបបញ្ហានេះ ហើយអ្នកចង់ឱ្យប្រព័ន្ធឆែករកមូលហេតុពិតភ្លាមៗ។");
+                    purpose = L.T("Analyzes live telemetry for this symptom and gives a step-by-step action plan + 1-click fix.", "វិភាគទិន្នន័យម៉ាស៊ីនផ្ទាល់សម្រាប់រោគសញ្ញានេះ រួចបង្ហាញជំហានដោះស្រាយចំគោលដៅភ្លាម។");
+                    return true;
+            }
+        }
+
+        if (btn.Tag is OutdatedAppInfo upd)
+        {
+            badge = upd.Name;
+            symptom = L.T(
+                $"'{upd.Name}' is outdated ({upd.CurrentVersion}) and may suffer bugs or unpatched security flaws.",
+                $"កម្មវិធី '{upd.Name}' នៅប្រើជំនាន់ចាស់ ({upd.CurrentVersion}) អាចមានបញ្ហាគាំង ឬចន្លោះប្រហោងមេរោគ។");
+            purpose = L.T(
+                $"Updates ONLY '{upd.Name}' to official version {upd.AvailableVersion} via Microsoft Winget.",
+                $"ចុចដើម្បី Update កម្មវិធី '{upd.Name}' តែមួយនេះឡើងទៅជំនាន់ថ្មី ({upd.AvailableVersion}) ដោយស្វ័យប្រវត្តិ។");
+            return true;
+        }
+
+        if (btn.Tag is BrowserExtensionRiskInfo ext)
+        {
+            string label = btn.Content?.ToString() ?? "";
+            badge = $"{ext.Browser} • {ext.Name}";
+            if (label.Contains("🗑️"))
+            {
+                symptom = L.T(
+                    $"Unwanted or risky extension '{ext.Name}' is installed in {ext.Browser} ({ext.ProfileName}).",
+                    $"មាន Extension '{ext.Name}' ដែលមិនចាំបាច់ ឬសង្ស័យលួច Cookies ក្នុង {ext.Browser} ({ext.ProfileName})។");
+                purpose = L.T(
+                    "Backs up to ITS Vault and permanently deletes this extension from disk immediately.",
+                    "រក្សាទុក Backup ក្នុង Vault សិន រួចលុប Extension នេះចេញពីម៉ាស៊ីនភ្លាមៗតែម្តង។");
+            }
+            else if (label.Contains("🌐"))
+            {
+                symptom = L.T($"Want to inspect '{ext.Name}' settings directly inside {ext.Browser}.", $"ចង់បើកមើល ឬបិទដំណើរការ '{ext.Name}' នៅក្នុងកម្មវិធី {ext.Browser} ផ្ទាល់។");
+                purpose = L.T($"Opens {ext.ManageUrl} directly in {ext.Browser} ({ext.ProfileName}).", $"បើកទំព័រគ្រប់គ្រង {ext.ManageUrl} ក្នុង {ext.Browser} និង Copy Link ទុកឱ្យស្រេច។");
+            }
+            else
+            {
+                symptom = L.T($"Want to inspect source code / manifest.json of '{ext.Name}' on disk.", $"ចង់បើកមើលថតឯកសារពិត និងកូដរបស់ '{ext.Name}' នៅលើម៉ាស៊ីន។");
+                purpose = L.T("Opens File Explorer directly highlighting this extension's manifest.json.", "បើកថតទីតាំង File Explorer ចំឯកសារ manifest.json របស់ Extension នេះភ្លាម។");
+            }
+            return true;
+        }
+
+        if (btn.Tag is InstalledAppInfo instApp)
+        {
+            badge = instApp.Name;
+            symptom = L.T($"'{instApp.Name}' is unwanted, broken, or causing conflicts on this PC.", $"លែងត្រូវការប្រើកម្មវិធី '{instApp.Name}' ឬកម្មវិធីនេះខូច/បង្កបញ្ហាលើម៉ាស៊ីន។");
+            purpose = L.T("Launches the official vendor uninstaller and auto-refreshes the software list when done.", "បើកកម្មវិធី Uninstall ផ្លូវការដើម្បីលុបវាចេញ ហើយធ្វើបច្ចុប្បន្នភាពបញ្ជីស្វ័យប្រវត្តិ។");
+            return true;
+        }
+
+        if (btn.Tag is ServiceStatusInfo svc)
+        {
+            badge = svc.DisplayName;
+            bool running = svc.Status.Equals("Running", StringComparison.OrdinalIgnoreCase);
+            symptom = running
+                ? L.T($"Service '{svc.Name}' is currently running and needs to be stopped.", $"សេវាកម្ម '{svc.Name}' កំពុងដំណើរការ ហើយអ្នកចង់បញ្ឈប់វាបណ្តោះអាសន្ន។")
+                : L.T($"Service '{svc.Name}' is stopped, preventing its app/hardware feature from working.", $"សេវាកម្ម '{svc.Name}' កំពុងបិទ (Stopped) ធ្វើឱ្យមុខងារពាក់ព័ន្ធមិនដំណើរការ។");
+            purpose = running
+                ? L.T($"Stops Windows service '{svc.Name}' safely (core OS services are protected).", $"បញ្ជាបិទសេវាកម្ម '{svc.Name}' ដោយសុវត្ថិភាព (សេវាកម្មស្នូល Windows ត្រូវបានការពារ)។")
+                : L.T($"Starts/restarts Windows service '{svc.Name}' and updates status live.", $"បញ្ជាបើកដំណើរការសេវាកម្ម '{svc.Name}' ឡើងវិញភ្លាមៗ។");
+            return true;
+        }
+
+        switch (btn.Name)
+        {
+            case "BtnScanOutdatedApps":
+                badge = L.T("Check App Updates", "ឆែកកម្មវិធីត្រូវ Update");
+                symptom = L.T("Apps on this PC (Chrome, Zoom, AnyDesk, WinRAR, VC++...) may be outdated, buggy, or vulnerable.", "កម្មវិធីលើម៉ាស៊ីនអាចនៅប្រើជំនាន់ចាស់ៗ ធ្វើឱ្យគាំង មិនស្គាល់មុខងារថ្មី ឬងាយរងមេរោគ។");
+                purpose = L.T("Scans all installed software against Microsoft Winget so you can Update 1-by-1 or Update All!", "ឆែករកកម្មវិធីទាំងអស់ដែលមិនទាន់ Update រួចបង្ហាញបញ្ជីឱ្យអ្នកចុច Update ម្តងមួយ ឬ Update ទាំងអស់!");
+                return true;
+            case "BtnUpdateAllApps":
+                badge = L.T("Update All Apps", "Update កម្មវិធីទាំងអស់");
+                symptom = L.T("Multiple installed apps are outdated and clicking them one by one takes too long.", "មានកម្មវិធីចាស់ៗច្រើននៅលើម៉ាស៊ីន ដែលការអង្គុយ Update ម្តងមួយៗចំណាយពេលយូរ។");
+                purpose = L.T("Automatically updates every outdated app in the list to its latest official version!", "ទាញយកនិង Update កម្មវិធីចាស់ៗទាំងអស់ក្នុងបញ្ជីទៅកំណែថ្មីចុងក្រោយដោយស្វ័យប្រវត្តិតែម្តង!");
+                return true;
+            case "BtnDeleteRiskyExt":
+                badge = L.T("Delete All Risky Extensions", "លុប Extension សង្ស័យទាំងអស់");
+                symptom = L.T("Multiple extensions hold broad Cookie / All-Website access that can hijack Facebook, Gmail, or Telegram.", "មាន Extension ច្រើនដែលមានសិទ្ធិអាន Cookies/ទិន្នន័យគ្រប់វេបសាយ អាចលួចគណនីការងារ។");
+                purpose = L.T("Backs up to Vault and deletes ALL high-risk extensions in 1 click while keeping normal ones!", "រក្សា Backup ក្នុង Vault រួចលុប Extension ហានិភ័យទាំងអស់ចេញក្នុង ១-ចុច ដោយរក្សាទុកអាធម្មតា!");
+                return true;
+            case "BtnDeleteAllExt":
+                badge = L.T("Delete ALL Browser Extensions", "លុប Browser Extensions ទាំងអស់");
+                symptom = L.T("Employees or adware installed too many unwanted browser extensions and removing 1-by-1 is slow.", "បុគ្គលិក ឬមេរោគបានដំឡើង Extension ច្រើនពេញ Browser ធ្វើឱ្យយឺត/មិនសុវត្ថិភាព ហើយលុបម្តងមួយៗយូរ។");
+                purpose = L.T("Backs up all extensions to ITS Vault and wipes ALL browser extensions clean in 1 click!", "រក្សាទុក Backup ក្នុង Vault សិន រួចសម្អាត Browser Extensions ទាំងអស់ចេញពីគ្រប់ Browser ភ្លាមៗក្នុង ១-ចុច!");
+                return true;
+            case "BtnScanNow":
+                badge = L.T("Full Auto-Diagnose", "ស្កេនរកបញ្ហាទាំងមូល");
+                symptom = L.T("Need a complete 360° health check of Disk, RAM, Network, Event Errors, BSODs & Security.", "ចង់ពិនិត្យសុខភាពកុំព្យូទ័រទាំងមូលឱ្យដឹងថាមានបញ្ហាអ្វីខ្លះដោយមិនប៉ះពាល់ឯកសារ។");
+                purpose = L.T("Runs all 5 read-only specialist engines and recommends exact 1-click safe fixes.", "ឱ្យម៉ាស៊ីនជំនាញទាំង ៥ ស្កេនរកបញ្ហា និងណែនាំដំណោះស្រាយចំគោលដៅភ្លាមៗ។");
+                return true;
+            case "BtnRunCyberScan":
+                badge = L.T("Deep Cyber Anti-Hack Audit", "ស្កេនការពារ Anti-Hack");
+                symptom = L.T("Suspect hidden infostealer, C2 connection, risky extensions, Hosts hijack, or remote tool.", "សង្ស័យមានគេលួច Hack គណនី, មេរោគភ្ជាប់ទៅក្រៅ, Extension លួច Cookies ឬកម្មវិធីបញ្ជាពីចម្ងាយ។");
+                purpose = L.T("Audits 8 cyber vectors: Outbound TCP, Browser Extensions, Hosts, Defender PUA, Startup & Tasks.", "ស្កេនស៊ីជម្រៅ ៨ ផ្នែក ដើម្បីចាប់មេរោគ ការភ្ជាប់ចេញក្រៅ និងបិទចន្លោះប្រហោងសុវត្ថិភាព។");
+                return true;
+            case "BtnRunSpeedTest":
+                badge = L.T("Internet Speed Test", "វាស់ល្បឿនអ៊ីនធឺណិត");
+                symptom = L.T("User complains internet/Zoom/cloud is slow or dropping packets.", "អតិថិជនត្អូញថាអ៊ីនធឺណិតយឺត ទាញឯកសារយូរ ឬប្រជុំដាច់ៗ។");
+                purpose = L.T("Measures real multi-stream Download/Upload Mbps, Ping, Jitter, Public IP & ISP.", "វាស់ល្បឿន Download/Upload ពិតប្រាកដ, Ping, Jitter និងពិនិត្យក្រុមហ៊ុន ISP។");
+                return true;
+            case "BtnScanLan":
+                badge = L.T("LAN /24 Device Scanner", "ស្កេនឧបករណ៍ក្នុង LAN");
+                symptom = L.T("Need to find IP/MAC address of a printer, router, NAS, or unknown PC on the office network.", "ចង់រកលេខ IP និង MAC Address របស់ព្រីនធ័រ ម៉ាស៊ីនបុគ្គលិក Router ឬ NAS ក្នុងបណ្តាញ។");
+                purpose = L.T("Pings & resolves all active devices (.1–.254) with Hostname, MAC, Vendor & open ports.", "ស្កេនរកឧបករណ៍ទាំងអស់ក្នុង LAN ព្រមទាំងបង្ហាញឈ្មោះម៉ាស៊ីន MAC និងម៉ាកផលិត។");
+                return true;
+            case "BtnScanCctv":
+                badge = L.T("IP Camera & NVR Discovery", "ស្កេនរកកាមេរ៉ា CCTV & NVR");
+                symptom = L.T("Setting up or troubleshooting Hikvision/Dahua/ONVIF IP cameras & NVRs whose IPs are unknown.", "ដំឡើង ឬជួសជុលកាមេរ៉ា IP និងម៉ាស៊ីន NVR ដែលមិនចាំលេខ IP ក្នុងបណ្តាញ។");
+                purpose = L.T("Scans subnet for CCTV ports (554, 8000, 37777, 9000, 80) + MAC OUI camera brands.", "ស្កេនរកគ្រប់ IP Camera និង NVR ក្នុង LAN ឱ្យចេញម៉ាក និងបើកផ្ទាំង Web/RTSP បានភ្លាម។");
+                return true;
+            case "BtnLoadWifi":
+            case "BtnHubWifi":
+                badge = L.T("Saved Wi-Fi Passwords", "មើលលេខសម្ងាត់ Wi-Fi");
+                symptom = L.T("Staff forgot the office Wi-Fi password needed to connect another laptop, phone, or printer.", "បុគ្គលិកភ្លេចលេខសម្ងាត់ Wi-Fi ក្រុមហ៊ុន សម្រាប់ភ្ជាប់ទូរស័ព្ទ ឬកុំព្យូទ័រថ្មី។");
+                purpose = L.T("Reads all saved Wi-Fi SSIDs and clear-text passwords stored on this Windows PC.", "បង្ហាញឈ្មោះ Wi-Fi និងលេខសម្ងាត់ទាំងអស់ដែលម៉ាស៊ីននេះធ្លាប់ភ្ជាប់ និងអាចចុច Copy ភ្លាម។");
+                return true;
+            case "BtnHubSlowPc":
+            case "BtnRefreshHogs":
+                badge = L.T("RAM & CPU Hog Hunter", "រកកម្មវិធីស៊ី RAM/CPU");
+                symptom = L.T("PC fan spins loud, system freezes, or RAM usage exceeds 80–90%.", "កុំព្យូទ័រក្តៅ វិលកង្ហារខ្លាំង ដើរយឺតគាំងៗ ឬស៊ី RAM ខ្ពស់ជ្រុល។");
+                purpose = L.T("Lists top memory/CPU processes so you can open their file location or safely end them.", "បង្ហាញកម្មវិធីដែលស៊ី RAM ធ្ងន់បំផុត ដើម្បីចុចបើកមើលទីតាំង ឬបិទកម្មវិធីនោះភ្លាម។");
+                return true;
+            case "BtnVerifySuspectFile":
+            case "BtnBrowseSuspectFile":
+                badge = L.T("Suspect File Verifier", "ពិនិត្យឯកសារសង្ស័យ");
+                symptom = L.T("User downloaded an installer, AI tool, or attachment and isn't sure if it's a disguised virus.", "បុគ្គលិកទាញយក File ដំឡើង ឬឯកសារពី Telegram/Email ហើយមិនច្បាស់ថាជាមេរោគបន្លំឬអត់។");
+                purpose = L.T("Checks Authenticode digital signature, SHA-256 hash, double-extension trap (.pdf.exe) & download URL without running it!", "ស្កេនហត្ថលេខាឌីជីថល ប្រភពវេបសាយទាញយក និងពិនិត្យកន្ទុយ File បន្លំ ដោយមិនបើកដំណើរការមេរោគឡើយ!");
+                return true;
+        }
+
+        return false;
+    }
+
     private sealed class IssueDisplayItem
     {
         public required string SeverityText { get; init; }
@@ -3163,7 +3802,8 @@ public partial class MainWindow : Window
     {
         public required string Id { get; init; }
         public required string Title { get; init; }
-        public required string Description { get; init; }
+        public required string SymptomDisplay { get; init; }
+        public required string PurposeDisplay { get; init; }
         public required string SafetyGuarantee { get; init; }
         public required string BadgeText { get; init; }
         public required Brush BadgeBg { get; init; }

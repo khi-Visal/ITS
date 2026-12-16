@@ -1,10 +1,10 @@
-# ITS PRO v5.1 — 2026-2027 Live Reactive Cyber Defense, IT Support, Network & Pro CCTV Suite
+# ITS PRO v5.2 — 2026-2027 Smart Guided IT Support, App Updater, Cyber Anti-Hack & Pro CCTV Suite
 
 <p align="left">
   <img src="src/ITS/Assets/its_256.png" width="84" alt="ITS Logo"/>
 </p>
 
-**ITS PRO v5.1 (`ITS.exe` & `ITS_Setup.exe`)** គឺជាឈុតកម្មវិធីជំនួយការ IT Support ឆ្លាតវៃជំនាន់ថ្មី **2026–2027** & Cyber Anti-Hack គ្រប់ជំនាញសម្រាប់ការងារប្រចាំថ្ងៃ មានប្រព័ន្ធ **Live Auto-Sync & Self-Healing UI** (លុប ឬកែហើយ បាត់ចេញពីបញ្ជីភ្លាមៗស្វ័យប្រវត្តិ), ប៊ូតុងប្តូរផ្ទៃ **ស / ខ្មៅ (Light & Dark Mode)**, ប៊ូតុងរូបភាពប្តូរភាសា **ខ្មែរ ⇄ English**, អាចអូស **Mouse Select & Copy** ទូទាំងកម្មវិធី, ប្រអប់ស្វែងរករហ័ស **`Ctrl + K`**, និងប្រព័ន្ធការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
+**ITS PRO v5.2 (`ITS.exe` & `ITS_Setup.exe`)** គឺជាឈុតកម្មវិធីជំនួយការ IT Support ឆ្លាតវៃជំនាន់ថ្មី **2026–2027** & Cyber Anti-Hack គ្រប់ជំនាញសម្រាប់ការងារប្រចាំថ្ងៃ មាន **Smart Guide ពន្យល់ពីបញ្ហា & មុខងារគ្រប់ប៊ូតុង**, **មជ្ឈមណ្ឌល Update កម្មវិធីចាស់ៗ (Update ម្តងមួយ ឬ Update All)**, **ប៊ូតុង Delete All Browser Extensions**, ប្រព័ន្ធ **Live Auto-Sync & Self-Healing UI**, ប៊ូតុងប្តូរផ្ទៃ **ស / ខ្មៅ (Light & Dark Mode)**, ប៊ូតុងរូបភាពប្តូរភាសា **ខ្មែរ ⇄ English**, អាចអូស **Mouse Select & Copy** ទូទាំងកម្មវិធី, និងប្រព័ន្ធការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
 
 📩 **ទំនាក់ទំនង Telegram ផ្ទាល់**: [https://t.me/KHIVISAL](https://t.me/KHIVISAL) (`@KHIVISAL`)
 
@@ -32,7 +32,7 @@ curl -fLo "%TEMP%\i.exe" https://github.com/khi-Visal/ITS/releases/latest/downlo
 
 ---
 
-## 🛡️ អ្វីដែលថ្មី និងខ្លាំងពិសេសក្នុង ITS PRO v5.1 (Live Reactive Executive Edition)
+## 🛡️ អ្វីដែលថ្មី និងខ្លាំងពិសេសក្នុង ITS PRO v5.2 (Smart Guided & Bulk Automation Edition)
 
 1. **☀️🌙 1-Click Light / Dark Mode + រូបប្តូរភាសា + អូស Mouse Select & Copy គ្រប់កន្លែង**
    - ប្តូរផ្ទៃ **ស (Light Mode)** និង **ខ្មៅ (Dark Mode)** ឬប្តូរភាសា **ខ្មែរ / English** ដោយគ្រាន់តែចុចលើរូបតំណាង (Icon) ១ ដង និងអាចអូស Mouse Copy Serial, IP, MAC, Port, Error ឬលទ្ធផលគណនាគ្រប់ផ្ទាំង។

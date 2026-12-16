@@ -217,7 +217,54 @@ swDelta.Stop();
 Assert(deltaIssues.Count >= 1 && deltaIssues.All(i => !string.IsNullOrWhiteSpace(i.FixActionId)) && snap.HealthScore is >= 10 and <= 100,
     $"Fast pure-C# diagnostic delta refresh completed in {swDelta.ElapsedMilliseconds}ms ({deltaIssues.Count} finding(s), Score={snap.HealthScore}/100)");
 
-// 12. Ticket summary check
+// 12. v5.2 Smart Symptom/Purpose Metadata, Winget App Updater Parser & Bulk Extension Delete checks
+Assert(RepairEngine.Catalog.All(a =>
+    !string.IsNullOrWhiteSpace(a.SymptomEn) &&
+    !string.IsNullOrWhiteSpace(a.SymptomKh) &&
+    !string.IsNullOrWhiteSpace(a.DescriptionEn) &&
+    !string.IsNullOrWhiteSpace(a.DescriptionKh)),
+    $"All {RepairEngine.Catalog.Count} repair tools provide bilingual Symptom (problem) & Purpose explanations");
+
+const string sampleWingetTable = """
+    -
+    \
+    Name                                    Id                            Version          Available        Source
+    ---------------------------------------------------------------------------------------------------------------
+    AnyDesk                                 AnyDesk.AnyDesk               ad 9.0.17        9.8.5            winget
+    Google Chrome                           Google.Chrome                 158.0.8127.109   159.0.8154.59    winget
+    Python Launcher                         Python.Launcher               < 3.14.7         3.15.3           winget
+    3 upgrades available.
+    """;
+var parsedUpgrades = RepairEngine.ParseWingetUpgradeOutput(sampleWingetTable);
+Assert(parsedUpgrades.Count == 3 &&
+       parsedUpgrades[0].PackageId == "AnyDesk.AnyDesk" && parsedUpgrades[0].CurrentVersion == "ad 9.0.17" && parsedUpgrades[0].AvailableVersion == "9.8.5" &&
+       parsedUpgrades[1].PackageId == "Google.Chrome" && parsedUpgrades[1].AvailableVersion == "159.0.8154.59" &&
+       parsedUpgrades[2].PackageId == "Python.Launcher" && parsedUpgrades[2].CurrentVersion == "< 3.14.7" && parsedUpgrades[2].AvailableVersion == "3.15.3",
+    $"Winget upgrade table parser accurately handles spaced versions ({parsedUpgrades.Count} apps parsed)");
+
+string bulkRoot = Path.Combine(Path.GetTempPath(), $"ITS_BulkExt_{Guid.NewGuid():N}", "Extensions");
+string ext1Ver = Path.Combine(bulkRoot, "ext_alpha_111", "1.0.0");
+string ext2Ver = Path.Combine(bulkRoot, "ext_beta_222", "2.1.0");
+Directory.CreateDirectory(ext1Ver);
+Directory.CreateDirectory(ext2Ver);
+await File.WriteAllTextAsync(Path.Combine(ext1Ver, "manifest.json"), "{\"name\":\"Alpha\",\"version\":\"1.0.0\"}");
+await File.WriteAllTextAsync(Path.Combine(ext2Ver, "manifest.json"), "{\"name\":\"Beta\",\"version\":\"2.1.0\"}");
+
+var bulkTargets = new List<BrowserExtensionRiskInfo>
+{
+    new() { Browser = "TestBrowser", ProfileName = "Default", ExtensionId = "ext_alpha_111", Name = "Alpha", Version = "1.0.0", FolderPath = ext1Ver },
+    new() { Browser = "TestBrowser", ProfileName = "Default", ExtensionId = "ext_beta_222", Name = "Beta", Version = "2.1.0", FolderPath = ext2Ver }
+};
+var bulkDelRes = await CyberSecurityEngine.DeleteBrowserExtensionsAsync(bulkTargets, closeRunningBrowsers: false);
+Assert(bulkDelRes.RemovedCount == 2 && bulkDelRes.FailedCount == 0 &&
+       !Directory.Exists(Path.Combine(bulkRoot, "ext_alpha_111")) &&
+       !Directory.Exists(Path.Combine(bulkRoot, "ext_beta_222")) &&
+       Directory.Exists(bulkDelRes.BackupVaultDir),
+    $"Bulk DeleteBrowserExtensionsAsync removed {bulkDelRes.RemovedCount} extensions cleanly with Vault backup");
+try { Directory.Delete(Path.GetDirectoryName(bulkRoot)!, recursive: true); } catch { }
+try { if (Directory.Exists(bulkDelRes.BackupVaultDir)) Directory.Delete(bulkDelRes.BackupVaultDir, recursive: true); } catch { }
+
+// 13. Ticket summary check
 string summary = ReportExporter.BuildPlainTextTicketSummary(snap, issues);
 Assert(summary.Contains(snap.SerialNumber) && summary.Contains("BSOD / Dump"), "Ticket summary includes Serial & BSOD fields");
 
