@@ -1,0 +1,26 @@
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$baseUrl = 'https://github.com/khi-Visal/ITS/releases/latest/download'
+$setupPath = Join-Path $env:TEMP 'ITS_Setup_Official.exe'
+
+Write-Host '[ITS PRO] Downloading official Setup Installer & SHA-256 checksum...' -ForegroundColor Cyan
+$shaRaw = (Invoke-RestMethod -Uri "$baseUrl/ITS_Setup.exe.sha256" -UseBasicParsing).Trim()
+$expectedHash = ($shaRaw -split '\s+')[0].ToLowerInvariant()
+
+Invoke-WebRequest -Uri "$baseUrl/ITS_Setup.exe" -OutFile $setupPath -UseBasicParsing
+$actualHash = (Get-FileHash -Path $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+if ($actualHash -ne $expectedHash) {
+    Remove-Item -Path $setupPath -Force -ErrorAction SilentlyContinue
+    throw "[SECURITY ALERT] SHA-256 mismatch! Expected $expectedHash, got $actualHash. Installation blocked."
+}
+
+Write-Host "[VERIFIED] SHA-256 matched ($actualHash). Installing ITS PRO onto this PC (Desktop + Start Menu)..." -ForegroundColor Green
+try {
+    Start-Process -FilePath $setupPath -ArgumentList '/S' -Wait
+    Write-Host '[INSTALLED] ITS PRO is now installed on Desktop & Start Menu!' -ForegroundColor Green
+} finally {
+    Remove-Item -Path $setupPath -Force -ErrorAction SilentlyContinue
+}

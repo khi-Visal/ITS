@@ -5,7 +5,7 @@ $ProgressPreference = 'SilentlyContinue'
 $baseUrl = 'https://github.com/khi-Visal/ITS/releases/latest/download'
 $exePath = Join-Path $env:TEMP 'ITS_Portable.exe'
 
-Write-Host '[ITS PRO v4.0] Downloading official release & SHA-256 checksum...' -ForegroundColor Cyan
+Write-Host '[ITS PRO] Downloading official portable release & SHA-256 checksum...' -ForegroundColor Cyan
 $shaRaw = (Invoke-RestMethod -Uri "$baseUrl/ITS.exe.sha256" -UseBasicParsing).Trim()
 $expectedHash = ($shaRaw -split '\s+')[0].ToLowerInvariant()
 
