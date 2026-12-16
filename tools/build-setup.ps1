@@ -10,6 +10,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
     $OutputDir = Join-Path $repoRoot "dist"
 }
+$OutputDir = [System.IO.Path]::GetFullPath($OutputDir)
 if (-not (Test-Path $OutputDir)) {
     New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 }
@@ -17,11 +18,14 @@ if (-not (Test-Path $OutputDir)) {
 if ([string]::IsNullOrWhiteSpace($PortableExe)) {
     $PortableExe = Join-Path $OutputDir "ITS.exe"
 }
+$PortableExe = [System.IO.Path]::GetFullPath($PortableExe)
+
 if ([string]::IsNullOrWhiteSpace($UserGuidePdf)) {
     $candidatePdf = Join-Path $repoRoot "docs\ITS_User_Guide.pdf"
     if (Test-Path $candidatePdf) { $UserGuidePdf = $candidatePdf }
     else { $UserGuidePdf = Join-Path $OutputDir "ITS_User_Guide.pdf" }
 }
+$UserGuidePdf = [System.IO.Path]::GetFullPath($UserGuidePdf)
 
 if (-not (Test-Path $PortableExe)) {
     throw "Portable ITS.exe not found at '$PortableExe'. Publish src/ITS first."
