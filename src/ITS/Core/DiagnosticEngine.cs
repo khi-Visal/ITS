@@ -604,10 +604,10 @@ public sealed class DiagnosticEngine
         {
             try
             {
+                int pid = p.Id;
                 string pName = p.ProcessName;
-                string pPath = "-";
-                try { pPath = p.MainModule?.FileName ?? "-"; } catch { }
-                procMap[p.Id] = (pName, pPath);
+                string pPath = DesktopEngineerEngine.TryGetProcessExecutablePath(pid, p);
+                procMap[pid] = (pName, pPath);
             }
             catch { }
             finally { p.Dispose(); }

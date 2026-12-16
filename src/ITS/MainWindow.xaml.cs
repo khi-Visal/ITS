@@ -51,10 +51,14 @@ public partial class MainWindow : Window
     private DateTime _lastFocusSyncUtc = DateTime.MinValue;
     private bool _hasScannedOutdatedApps;
     private bool _showExposedPortsOnly;
+    private bool _sortHogsByCpu;
+    private bool _hogsSampling;
     private bool _isLightTheme;
     private bool _isBusy;
     private bool _netProbeRunning;
     private bool _liveSyncRunning;
+    private double _lastDownKbps;
+    private double _lastUpKbps;
     private int _liveTickCount;
 
     private Brush AccentGoodText => _isLightTheme ? BrushHex("#047857") : BrushHex("#6EE7B7");
@@ -70,6 +74,7 @@ public partial class MainWindow : Window
         UpdateAdminBadge();
         PopulateStaticReferences();
         _liveMonitor.SampleCpuMemoryUptime();
+        _ = DesktopEngineerEngine.GetTopResourceHogs(10, _sortHogsByCpu);
         SetupLiveTelemetryTimer();
         SetupLiveStateWatchers();
 
@@ -225,14 +230,21 @@ public partial class MainWindow : Window
     private async Task OnLiveTelemetryTickAsync()
     {
         LiveMetrics m = _liveMonitor.SampleCpuMemoryUptime();
-        TxtKpiRam.Text = m.RamTotalGb > 0 ? $"{m.RamPercent:F1}%" : "--";
+        _lastDownKbps = m.DownKbps;
+        _lastUpKbps = m.UpKbps;
+
+        if (!IsUserSelectingText())
+        {
+            TxtKpiRam.Text = m.RamTotalGb > 0 ? $"{m.RamPercent:F1}%" : "--";
+            TxtKpiCpu.Text = $"{m.CpuPercent}% CPU • {m.RamUsedGb:F1}/{m.RamTotalGb:F1} GB";
+        }
         PbKpiRam.Value = m.RamPercent;
         PbKpiRam.Foreground = m.RamPercent >= 88
             ? BrushHex("#EF4444")
             : m.RamPercent >= 75
                 ? BrushHex("#F59E0B")
                 : BrushHex("#06B6D4");
-        TxtKpiCpu.Text = $"{m.CpuPercent}% CPU • {m.RamUsedGb:F1}/{m.RamTotalGb:F1} GB";
+        UpdateLiveNetworkTrafficBadge();
 
         if (_lastSnapshot != null)
         {
@@ -240,20 +252,59 @@ public partial class MainWindow : Window
             _lastSnapshot.RamUsedGb = m.RamUsedGb;
             _lastSnapshot.RamTotalGb = m.RamTotalGb;
             _lastSnapshot.Uptime = m.Uptime;
-            TxtOsSubline.Text = $"{_lastSnapshot.OsCaption} • {L.T("Uptime", "បើកម៉ាស៊ីន")}: {m.Uptime.Days}d {m.Uptime.Hours}h {m.Uptime.Minutes}m {m.Uptime.Seconds}s" +
-                                (_lastSnapshot.PendingReboot ? $" • ⚠ {L.T("Reboot Pending", "រង់ចាំ Restart")}" : "");
+            if (!IsUserSelectingText())
+            {
+                TxtOsSubline.Text = $"{_lastSnapshot.OsCaption} • {L.T("Uptime", "បើកម៉ាស៊ីន")}: {m.Uptime.Days}d {m.Uptime.Hours}h {m.Uptime.Minutes}m {m.Uptime.Seconds}s" +
+                                    (_lastSnapshot.PendingReboot ? $" • ⚠ {L.T("Reboot Pending", "រង់ចាំ Restart")}" : "");
+            }
+        }
+
+        // Real-time 1.5s live process CPU % + RAM + Win32 ExePath telemetry whenever Desktop Support or Triage is visible
+        bool hogsVisible = ViewDesktop.Visibility == Visibility.Visible ||
+                           (!string.IsNullOrEmpty(_lastSymptomKey) && BorderSymptomVerdict.Visibility == Visibility.Visible);
+        if (hogsVisible && !_hogsSampling && !IsUserSelectingText())
+        {
+            _hogsSampling = true;
+            try
+            {
+                bool sortCpu = _sortHogsByCpu;
+                var liveHogs = await Task.Run(() => DesktopEngineerEngine.GetTopResourceHogs(10, sortCpu));
+                if (!IsUserSelectingText())
+                {
+                    _lastHogs = liveHogs;
+                    _lastHogsSig = ComputeHogsSignature(liveHogs, sortCpu);
+                    RenderResourceHogs();
+                    if (!string.IsNullOrEmpty(_lastSymptomKey) && BorderSymptomVerdict.Visibility == Visibility.Visible)
+                        RenderSymptomTriage(_lastSymptomKey);
+                }
+            }
+            catch { }
+            finally
+            {
+                _hogsSampling = false;
+            }
         }
 
         _liveTickCount++;
+
+        if (_liveTickCount % 2 == 0 && !IsUserSelectingText())
+        {
+            RefreshLiveDriveSpace();
+        }
+
         if (_liveTickCount % 3 == 0 && !_netProbeRunning)
         {
             _netProbeRunning = true;
             try
             {
                 var (lat, ip) = await _liveMonitor.ProbeNetworkQuickAsync(_liveCts.Token);
-                TxtKpiNet.Text = lat == "Offline" ? L.T("Offline", "គ្មានអ៊ីនធឺណិត") : lat;
-                string dnsPart = TranslateDnsStatus(_lastSnapshot?.DnsStatus);
-                TxtKpiDns.Text = $"IP {ip} • DNS: {dnsPart}";
+                if (!IsUserSelectingText())
+                {
+                    TxtKpiNet.Text = lat == "Offline" ? L.T("Offline", "គ្មានអ៊ីនធឺណិត") : lat;
+                    string dnsPart = TranslateDnsStatus(_lastSnapshot?.DnsStatus);
+                    TxtKpiDns.Text = $"IP {ip} • DNS: {dnsPart}";
+                }
+                TxtKpiDns.ToolTip = $"IP {ip} • ⬇ {LiveMetrics.FormatTransferRate(_lastDownKbps)} • ⬆ {LiveMetrics.FormatTransferRate(_lastUpKbps)}";
                 if (_lastSnapshot != null)
                 {
                     _lastSnapshot.InternetLatencyMs = lat;
@@ -267,11 +318,56 @@ public partial class MainWindow : Window
             }
         }
 
-        if (_liveTickCount % 3 == 1 && !_isBusy && !_liveSyncRunning)
+        if (_liveTickCount % 2 == 1 && !_isBusy && !_liveSyncRunning)
         {
             await RunSilentLiveSyncAsync("tick");
         }
     }
+
+    private void UpdateLiveNetworkTrafficBadge()
+    {
+        if (TxtNetLiveTraffic == null) return;
+        string rates = $"⬇ {LiveMetrics.FormatTransferRate(_lastDownKbps)}  •  ⬆ {LiveMetrics.FormatTransferRate(_lastUpKbps)}";
+        TxtNetLiveTraffic.Text = L.T($"● LIVE TRAFFIC: {rates}", $"● ចរាចរណ៍ផ្ទាល់៖ {rates}");
+    }
+
+    private void RefreshLiveDriveSpace()
+    {
+        if (_lastSnapshot == null || _lastSnapshot.Drives.Count == 0) return;
+        try
+        {
+            bool anyDriveChanged = false;
+            var readyDrives = DriveInfo.GetDrives()
+                .Where(d => d.IsReady && d.DriveType == DriveType.Fixed)
+                .ToDictionary(d => d.Name.TrimEnd('\\'), StringComparer.OrdinalIgnoreCase);
+
+            foreach (var snapDrive in _lastSnapshot.Drives)
+            {
+                string key = snapDrive.Name.TrimEnd('\\');
+                if (!readyDrives.TryGetValue(key, out var di)) continue;
+                double freeGb = Math.Round(di.AvailableFreeSpace / 1024.0 / 1024.0 / 1024.0, 1);
+                double totalGb = Math.Round(di.TotalSize / 1024.0 / 1024.0 / 1024.0, 1);
+                if (Math.Abs(freeGb - snapDrive.FreeGb) >= 0.1)
+                {
+                    snapDrive.FreeGb = freeGb;
+                    snapDrive.TotalGb = totalGb;
+                    anyDriveChanged = true;
+                }
+            }
+
+            var cDrive = _lastSnapshot.Drives.FirstOrDefault(d => d.Name.StartsWith("C", StringComparison.OrdinalIgnoreCase))
+                         ?? _lastSnapshot.Drives.FirstOrDefault();
+            if (cDrive != null)
+                TxtKpiDrive.Text = $"{cDrive.FreeGb:F1} GB {L.T("free", "ទំនេរ")}";
+
+            if (anyDriveChanged && ViewDesktop.Visibility == Visibility.Visible)
+                RenderDrivesList(_lastSnapshot.Drives);
+        }
+        catch { }
+    }
+
+    private static string ComputeHogsSignature(List<ProcessHogInfo> hogs, bool sortByCpu) =>
+        $"{(sortByCpu ? "C" : "R")}#" + string.Join(";", hogs.Select(h => $"{h.Pid}:{h.CpuPercent:F1}:{Math.Round(h.MemoryMb)}"));
 
     // === PRO DEVELOPER LIVE REACTIVE STATE SYNCHRONIZER (FileSystemWatcher + Focus Sync + Zero-Jank Diffing) ===
 
@@ -396,7 +492,8 @@ public partial class MainWindow : Window
             int prevExtCount = prevCyber?.BrowserExtensions.Count ?? -1;
             var snapRef = _lastSnapshot;
             var issuesSnapshot = _lastIssues.ToList();
-            bool needHogs = ViewDesktop.Visibility == Visibility.Visible || !string.IsNullOrEmpty(_lastSymptomKey) || forceImmediate;
+            bool sortCpu = _sortHogsByCpu;
+            bool needHogs = forceImmediate;
             bool needServices = ViewSoftware.Visibility == Visibility.Visible || (forceImmediate && _servicesCache.Count > 0);
             bool needApps = (ViewSoftware.Visibility == Visibility.Visible && trigger is "focus" or "self-heal" or "manual") && _installedAppsCache.Count > 0;
             bool measureTemp = trigger is "focus" or "self-heal" or "manual";
@@ -415,8 +512,8 @@ public partial class MainWindow : Window
                     portsSig = string.Join(";", snapRef.ListeningPorts.Select(p => $"{p.BindAddress}:{p.Port}:{p.Pid}"));
                 }
 
-                List<ProcessHogInfo>? hogs = needHogs ? DesktopEngineerEngine.GetTopResourceHogs(10) : null;
-                string hogsSig = hogs != null ? string.Join(";", hogs.Select(h => $"{h.Pid}:{Math.Round(h.MemoryMb / 10.0)}")) : "";
+                List<ProcessHogInfo>? hogs = needHogs ? DesktopEngineerEngine.GetTopResourceHogs(10, sortCpu) : null;
+                string hogsSig = hogs != null ? ComputeHogsSignature(hogs, sortCpu) : "";
 
                 List<ServiceStatusInfo>? svcs = needServices ? DesktopEngineerEngine.GetWindowsServicesNative() : null;
                 string svcsSig = svcs != null ? string.Join(";", svcs.Select(s => $"{s.Name}:{s.Status}:{s.StartType}")) : "";
@@ -554,6 +651,7 @@ public partial class MainWindow : Window
         LblKpiSecurity.Text = L.T("SHIELD & SERIAL", "ការពារ & លេខ Serial");
         TxtLiveCpuBadge.Text = L.T("● LIVE", "● ផ្ទាល់");
         TxtLiveNetBadge.Text = L.T("● LIVE", "● ផ្ទាល់");
+        TxtLiveDiskBadge.Text = L.T("● LIVE", "● ផ្ទាល់");
 
         LblFindingsTitle.Text = L.T("Specialist Findings & One-Click Safe Fixes", "លទ្ធផលវិភាគរបស់អ្នកជំនាញ និងការជួសជុលដោយសុវត្ថិភាព");
         LblQuickHubTitle.Text = L.T("⚡ DAILY & CYBER:", "⚡ មុខងារប្រចាំថ្ងៃ:");
@@ -603,8 +701,16 @@ public partial class MainWindow : Window
         BtnDeskGpo.Content = L.T("🏢 gpupdate /force", "🏢 ទាញគោលការណ៍ gpupdate");
         BtnDeskBattery.Content = L.T("🔋 Battery Report", "🔋 ពិនិត្យសុខភាពថ្ម");
         BtnDeskStore.Content = L.T("🏬 Reset MS Store", "🏬 ជួសជុល MS Store");
-        LblHogsTitle.Text = L.T("🔥 Top Memory & CPU Hogs (Locate File or End Process)", "🔥 កម្មវិធីស៊ី RAM & CPU ខ្ពស់បំផុត (បើកទីតាំង ឬបិទកម្មវិធី)");
-        BtnRefreshHogs.Content = L.T("🔄 Refresh", "🔄 ពិនិត្យថ្មី");
+        LblHogsTitle.Text = L.T("🔥 Top Live CPU & RAM Hogs", "🔥 កម្មវិធីស៊ី CPU & RAM ខ្ពស់ផ្ទាល់");
+        TxtHogsLiveBadge.Text = L.T("● LIVE 1.5s", "● ផ្ទាល់ 1.5s");
+        UpdateHogsSortButtonLabel();
+        BtnRefreshHogs.Content = "🔄";
+        BtnRefreshHogs.ToolTip = L.T("Refresh live process list now", "ធ្វើបច្ចុប្បន្នភាពបញ្ជីភ្លាមៗ");
+        ColHogProc.Text = L.T("PROCESS (PID)", "កម្មវិធី (PID)");
+        ColHogCpu.Text = L.T("CPU %", "CPU %");
+        ColHogRam.Text = L.T("RAM", "ទំហំ RAM");
+        ColHogPath.Text = L.T("EXECUTABLE LOCATION", "ទីតាំងឯកសារ .EXE");
+        ColHogAct.Text = L.T("ACTION", "បញ្ជា");
         LblWifiTitle.Text = L.T("📶 Saved Office Wi-Fi Passwords", "📶 មើលលេខសម្ងាត់ Wi-Fi ដែលធ្លាប់ភ្ជាប់");
         BtnLoadWifi.Content = L.T("🔑 Reveal Wi-Fi Keys", "🔑 បង្ហាញ Wi-Fi Password");
         if (_lastWifi.Count == 0)
@@ -621,7 +727,13 @@ public partial class MainWindow : Window
         LblAssetCardLic.Text = L.T("LICENSE & BITLOCKER", "អាជ្ញាប័ណ្ណ & BITLOCKER");
         LblPrintersTitle.Text = L.T("🖨️ Installed Printers & Ports (Click Queue to Inspect Jobs)", "🖨️ បញ្ជីព្រីនធ័រដែលបានដំឡើង (ចុចបើកមើលឯកសារកំពុងព្រីន)");
         TxtEmptyPrinters.Text = L.T("No printers currently installed on this PC.", "ពុំទាន់មានព្រីនធ័រដំឡើងលើម៉ាស៊ីននេះនៅឡើយទេ។");
+        ColPrnName.Text = L.T("PRINTER NAME", "ឈ្មោះព្រីនធ័រ");
+        ColPrnPort.Text = L.T("PORT / IP", "ផត / IP");
+        ColPrnDrv.Text = L.T("DRIVER", "ឈ្មោះ DRIVER");
+        ColPrnStat.Text = L.T("STATUS", "ស្ថានភាព");
+        ColPrnAct.Text = L.T("QUEUE", "ឯកសារព្រីន");
         LblDrivesTitle.Text = L.T("Fixed Drives, SMART & CHKDSK / Cleanmgr Tools", "ថាសផ្ទុក SMART & ឧបករណ៍ Temp+Prefetch / CHKDSK / Cleanmgr");
+        TxtDrivesLiveBadge.Text = L.T("● LIVE", "● ផ្ទាល់");
         BtnDiskPrefetch.Content = L.T("⚡ Temp + Prefetch", "⚡ សម្អាត Temp + Prefetch");
         BtnDiskChkdsk.Content = L.T("🔍 CHKDSK C: /scan", "🔍 ស្កេនថាស CHKDSK");
         BtnDiskCleanmgr.Content = L.T("⚡ Open Cleanmgr", "⚡ សម្អាតថាស Cleanmgr");
@@ -631,6 +743,7 @@ public partial class MainWindow : Window
 
         // Network Admin View
         LblNetHeader.Text = L.T("Network Administrator — Speed, LAN Scanner, Traceroute, DNS & Ports", "គ្រប់គ្រងបណ្តាញ (Network Admin) — វាស់ល្បឿន, ស្កេន LAN, Traceroute, DNS & Ports");
+        UpdateLiveNetworkTrafficBadge();
         LblSpeedTitle.Text = L.T("🚀 Internet Speed & ISP Test", "🚀 វាស់ល្បឿនអ៊ីនធឺណិត និងពិនិត្យក្រុមហ៊ុន ISP");
         TxtSpeedStatus.Text = L.T("Steady-state Download/Upload Mbps, Ping latency, Jitter, Public IP & ISP.", "វាស់ល្បឿន Download/Upload Mbps ថេរពិត, Ping, Jitter, Public IP និង ISP។");
         BtnRunSpeedTest.Content = L.T("⚡ Check Internet Speed", "⚡ វាស់ល្បឿនអ៊ីនធឺណិត");
@@ -658,13 +771,21 @@ public partial class MainWindow : Window
         LblLanScannerTitle.Text = L.T("📡 LAN / ARP Network Device Discovery (Select/Copy or Scan Ports)", "📡 ស្កេនឧបករណ៍ក្នុង LAN (អូស Mouse Copy IP/MAC ឬចុចស្កេន Port)");
         TxtEmptyLan.Text = L.T("Click 'Scan LAN /24' to discover active PCs, Routers, Switches, Printers, and NAS devices on your network.", "ចុចប៊ូតុង 'ស្កេន LAN /24' ដើម្បីរកមើលបញ្ជី IP, ឈ្មោះម៉ាស៊ីន, MAC Address និងម៉ាកឧបករណ៍ទាំងអស់ក្នុងបណ្តាញ។");
         BtnScanLan.Content = L.T("🔍 Scan LAN /24", "🔍 ស្កេន LAN /24");
+        ColLanIp.Text = L.T("IP ADDRESS", "អាសយដ្ឋាន IP");
+        ColLanHost.Text = L.T("HOSTNAME", "ឈ្មោះម៉ាស៊ីន");
+        ColLanMac.Text = L.T("MAC ADDRESS", "លេខ MAC");
+        ColLanVendor.Text = L.T("VENDOR / BRAND", "ក្រុមហ៊ុន / ម៉ាក");
+        ColLanPorts.Text = L.T("OPEN PORTS / PING", "PORT បើក / PING");
+        ColLanAct.Text = L.T("ACTION", "សកម្មភាព");
         LblAdaptersTitle.Text = L.T("Network Adapters (Mouse-Selectable IP / Gateway / DNS)", "បញ្ជីកាតបណ្តាញ (អូស Mouse Copy IP / Gateway / DNS បាន)");
         LblPortsTitle.Text = L.T("Active Listening TCP Ports (Click Locate to Open Exe)", "តារាង Port TCP ដែលកំពុងបើក (ចុចបើកមើលទីតាំងកម្មវិធីផ្ទាល់)");
+        TxtPortsLiveBadge.Text = L.T("● LIVE", "● ផ្ទាល់");
         ColPortNum.Text = L.T("PORT", "លេខ PORT");
         ColPortIp.Text = L.T("BIND IP", "អាសយដ្ឋាន IP");
         ColPortScope.Text = L.T("SCOPE", "កម្រិតការពារ");
         ColPortProc.Text = L.T("PROCESS (PID)", "កម្មវិធី (PID)");
         ColPortPurpose.Text = L.T("SERVICE / PURPOSE", "មុខងារសេវាកម្ម");
+        ColPortLocate.Text = L.T("LOCATE", "ទីតាំង");
         BtnTogglePortsFilter.Content = _showExposedPortsOnly
             ? L.T("Show All Ports", "បង្ហាញ Port ទាំងអស់")
             : L.T("Exposed (LAN) Only", "បង្ហាញតែ Port បើកក្រៅ");
@@ -712,6 +833,9 @@ public partial class MainWindow : Window
         ColAppDate.Text = L.T("INSTALLED", "ថ្ងៃដំឡើង");
         ColAppAct.Text = L.T("ACTION", "សកម្មភាព");
         LblServicesTitle.Text = L.T("⚙️ Windows Services Inspector (Instant Win32 • Start / Stop)", "⚙️ គ្រប់គ្រងសេវាកម្ម Windows Services (លឿនភ្លាមៗ • បញ្ជាបើក/បិទផ្ទាល់)");
+        TxtServicesLiveBadge.Text = L.T("● LIVE", "● ផ្ទាល់");
+        TxtSearchApps.ToolTip = L.T("Filter installed applications by name or publisher...", "វាយស្វែងរកឈ្មោះកម្មវិធី ឬក្រុមហ៊ុនផលិត...");
+        TxtSearchServices.ToolTip = L.T("Filter Windows services by ID, display name, or Running/Stopped...", "វាយស្វែងរកឈ្មោះ Service ឬ Running/Stopped...");
         BtnLoadServices.Content = L.T("🔄 Refresh", "🔄 ពិនិត្យថ្មី");
         ColSvcName.Text = L.T("SERVICE ID", "ឈ្មោះកូដ SERVICE");
         ColSvcDisp.Text = L.T("DISPLAY NAME", "ឈ្មោះសេវាកម្មពេញ");
@@ -752,6 +876,11 @@ public partial class MainWindow : Window
             "ស្កេនរក Port 554 (RTSP), 8000 (Hikvision), 37777 (Dahua), 9000 (Reolink), 3702 (ONVIF), 80/8080 និងម៉ាកកាមេរ៉ា");
         BtnScanCctv.Content = L.T("📹 Scan Cameras /24", "📹 ស្កេនរកកាមេរ៉ា /24");
         TxtEmptyCctv.Text = L.T("Click 'Scan Cameras /24' to discover IP Cameras & NVRs (Hikvision, Dahua, Uniview, Reolink, ONVIF) on your LAN.", "ចុចប៊ូតុង 'ស្កេនរកកាមេរ៉ា /24' ដើម្បីរក IP Camera និងម៉ាស៊ីន NVR ទាំងអស់ក្នុងបណ្តាញដោយស្វ័យប្រវត្តិ។");
+        ColCctvIp.Text = L.T("CAMERA / NVR IP", "លេខ IP កាមេរ៉ា/NVR");
+        ColCctvMac.Text = L.T("MAC ADDRESS", "លេខ MAC");
+        ColCctvVendor.Text = L.T("BRAND / VENDOR", "ម៉ាកកាមេរ៉ា");
+        ColCctvPorts.Text = L.T("OPEN CCTV PORTS", "PORT CCTV ដែលបើក");
+        ColCctvAct.Text = L.T("ACTION", "សកម្មភាព");
         LblRtspTitle.Text = L.T("🎥 RTSP Stream Probe, Brand URL Generator & Default IP / Reset Tool Reference", "🎥 តេស្ត RTSP, បង្កើត Link កាមេរ៉ា & មើល Default IP / កម្មវិធីដោះសោតាម Brand");
         BtnProbeCctv.Content = L.T("🔍 Probe RTSP & Ports", "🔍 តេស្ត RTSP & Ports");
         BtnCopyRtsp.Content = L.T("📋 Copy RTSP URLs", "📋 ចម្លង RTSP URLs");
@@ -768,6 +897,7 @@ public partial class MainWindow : Window
         BtnCalcCctvStorage.Content = L.T("Calculate", "គណនា");
 
         LblPoeTitle.Text = L.T("⚡ 2. PoE / Hi-PoE Switch Budget & Gigabit Uplink", "⚡ ២. គណនាថាមពល PoE / Hi-PoE PTZ & Port Uplink");
+        BtnCopyPoe.Content = L.T("📋 Copy", "📋 ចម្លង");
         LblPoeAf.Text = L.T("802.3af (15W)", "កាមេរ៉ា 15W (af)");
         LblPoeAt.Text = L.T("802.3at (30W)", "កាមេរ៉ា 30W (at)");
         LblPoeBt.Text = L.T("Hi-PoE PTZ (60W)", "កាមេរ៉ា PTZ 60W");
@@ -775,6 +905,7 @@ public partial class MainWindow : Window
         BtnCalcPoe.Content = L.T("Check PoE", "ពិនិត្យ PoE");
 
         LblLensTitle.Text = L.T("🔭 3. Lens Focal Length (mm), Angle (°) & DORI Face/Plate Distance", "🔭 ៣. គណនាលេខ Lens (mm), មុំមើល (°) និងចម្ងាយចាប់មុខ/ស្លាកលេខ (DORI)");
+        BtnCopyLens.Content = L.T("📋 Copy", "📋 ចម្លង");
         LblLensSensor.Text = L.T("Sensor", "ទំហំ Sensor");
         LblLensRes.Text = L.T("Camera MP", "កម្រិត MP");
         LblLensMm.Text = L.T("Lens (mm)", "លេខ Lens (mm)");
@@ -782,6 +913,7 @@ public partial class MainWindow : Window
         BtnCalcLens.Content = L.T("Check Lens", "គណនា Lens");
 
         LblDcPowerTitle.Text = L.T("🔋 4. 12V PSU Box (Amps), Night-IR Voltage Drop & UPS Runtime", "🔋 ៤. គណនាដុំភ្លើងរួម 12V (Amps), ការធ្លាក់ភ្លើងខ្សែពេលយប់ & ម៉ោង UPS");
+        BtnCopyDcPower.Content = L.T("📋 Copy", "📋 ចម្លង");
         LblDcCams.Text = L.T("Cameras", "ចំនួនកាមេរ៉ា");
         LblDcAmps.Text = L.T("IR Amps/Cam", "ភ្លើង/១គ្រឿង (A)");
         LblDcCableM.Text = L.T("Cable (m)", "ប្រវែងខ្សែ (m)");
@@ -831,6 +963,7 @@ public partial class MainWindow : Window
             "1. Read-Only Auto-Diagnosis: Scanning inspects health metrics without modifying files or registry.\n2. Hard Path Allowlist: Temp/Prefetch cleanup strictly validates paths against %TEMP%, Windows\\Temp, and Windows\\Prefetch (preserving Layout.ini); Desktop, Documents, Downloads, Pictures, Music, Videos, and OneDrive are blocked by code.\n3. Automatic Vault Backups: Quarantine and hosts edits export a reversible copy to %LocalAppData%\\ITS\\Vault first.\n4. Transparent Execution: Every repair action logs exact command output below.",
             "១. ការស្កេនរកបញ្ហា (Read-Only)៖ មិនកែប្រែ ឬលុបឯកសារណាមួយឡើយនៅពេលស្កេន។\n២. ប្រព័ន្ធការពារផ្លូវឯកសារ (SafetyGuard)៖ មុខងារសម្អាតអាចលុបបានតែក្នុង %TEMP%, Windows\\Temp និង Windows\\Prefetch (រក្សា Layout.ini) ប៉ុណ្ណោះ; Desktop, Documents, Downloads, Pictures និង OneDrive ត្រូវបានការពារជាដាច់ខាត។\n៣. រក្សាទុក Backup ស្វ័យប្រវត្តិ៖ រាល់ការ Quarantine ឬកែ Hosts ត្រូវបានចម្លងទុកក្នុង Vault (%LocalAppData%\\ITS\\Vault) ជាមុន។\n៤. តម្លាភាព៖ រាល់សកម្មភាពជួសជុលមានកំណត់ត្រាច្បាស់លាស់ខាងក្រោម។");
         LblConsoleTitle.Text = L.T("Live Action Output & Audit History", "លទ្ធផលប្រតិបត្តិការផ្ទាល់");
+        BtnCopyConsoleLog.Content = L.T("📋 Copy Log", "📋 ចម្លងកំណត់ត្រា");
         BtnOpenReportsFolder.Content = L.T("Open Reports Folder", "បើកថតរបាយការណ៍");
         if (TxtBottomStatus.Text.StartsWith("Ready.") || TxtBottomStatus.Text.StartsWith("រួចរាល់"))
             TxtBottomStatus.Text = L.T("Ready. Zero-data-loss protection active.", "រួចរាល់។ ប្រព័ន្ធការពារឯកសារសំខាន់កំពុងដំណើរការ។");
@@ -843,6 +976,7 @@ public partial class MainWindow : Window
         UpdatePoeCalculation();
         UpdateLensDoriCalculation();
         UpdateDcPowerCalculation();
+        RefreshCctvBrandPreview();
         RenderLanDevices();
         RenderCctvDevices();
         RenderResourceHogs();
@@ -1117,6 +1251,7 @@ public partial class MainWindow : Window
         TxtDeskLogon.Text = $"{L.T("Logon Server", "ម៉ាស៊ីនបញ្ចូល")}: {env.LogonServer}";
         string qLbl = L.T("🖨️ Queue", "🖨️ បញ្ជីព្រីន");
         BdEmptyPrinters.Visibility = env.Printers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        BdPrintersTableHeader.Visibility = env.Printers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PrintersListControl.ItemsSource = env.Printers.Select(p => new
         {
             RawName = p.Name,
@@ -1290,7 +1425,7 @@ public partial class MainWindow : Window
         RenderListeningPorts();
 
         BdEmptyStartup.Visibility = snap.StartupItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        StartupListControl.ItemsSource = snap.StartupItems.Select(s => new StartupDisplayItem(s)).ToList();
+        StartupListControl.ItemsSource = snap.StartupItems.Select(s => new StartupDisplayItem(s, _isLightTheme)).ToList();
 
         TxtAssetModel.Text = $"{snap.Manufacturer} {snap.DeviceModel}".Trim();
         TxtAssetBios.Text = $"BIOS: {snap.BiosVersion}";
@@ -1301,19 +1436,7 @@ public partial class MainWindow : Window
         TxtAssetLicense.Text = snap.WindowsLicenseStatus;
         TxtAssetBitLocker.Text = $"BitLocker: {TranslateBitLocker(snap.BitLockerStatus)}";
 
-        DrivesListControl.ItemsSource = snap.Drives.Select(d => new DriveDisplayItem
-        {
-            Title = $"{d.Name} ({d.Label})",
-            Meta = $"{d.FileSystem} • {d.MediaType}",
-            UsedPercent = d.UsedPercent,
-            SpaceSummary = $"{d.FreeGb:F1} GB {L.T("free", "ទំនេរ")} / {d.TotalGb:F0} GB",
-            SmartText = $"SMART: {d.SmartStatus} • Vol: {d.VolumeHealth}",
-            BarBrush = d.UsedPercent >= 90
-                ? BrushHex("#EF4444")
-                : d.UsedPercent >= 78
-                    ? BrushHex("#F59E0B")
-                    : BrushHex("#06B6D4")
-        }).ToList();
+        RenderDrivesList(snap.Drives);
 
         TxtMinidumpSummary.Text = L.T(
             $"Minidumps: {snap.MinidumpCount}" + (snap.MinidumpCount > 0 ? $" (Latest: {snap.LatestMinidumpTime})" : ""),
@@ -1333,6 +1456,23 @@ public partial class MainWindow : Window
         TxtEventsBox.Text = snap.RecentErrors.Count > 0
             ? string.Join(Environment.NewLine + Environment.NewLine, snap.RecentErrors)
             : L.T("No Critical or Error events recorded in System/Application logs in the last 24 hours.", "គ្មានកំហុសធ្ងន់ធ្ងរក្នុងរយៈពេល 24 ម៉ោងចុងក្រោយឡើយ។");
+    }
+
+    private void RenderDrivesList(List<DriveHealthInfo> drives)
+    {
+        DrivesListControl.ItemsSource = drives.Select(d => new DriveDisplayItem
+        {
+            Title = $"{d.Name} ({d.Label})",
+            Meta = $"{d.FileSystem} • {d.MediaType}",
+            UsedPercent = d.UsedPercent,
+            SpaceSummary = $"{d.FreeGb:F1} GB {L.T("free", "ទំនេរ")} / {d.TotalGb:F0} GB",
+            SmartText = $"SMART: {d.SmartStatus} • Vol: {d.VolumeHealth}",
+            BarBrush = d.UsedPercent >= 90
+                ? BrushHex("#EF4444")
+                : d.UsedPercent >= 78
+                    ? BrushHex("#F59E0B")
+                    : BrushHex("#06B6D4")
+        }).ToList();
     }
 
     private void RenderListeningPorts()
@@ -1530,9 +1670,28 @@ public partial class MainWindow : Window
 
     private void BtnRefreshHogs_Click(object sender, RoutedEventArgs e) => RefreshResourceHogs();
 
+    private void BtnToggleHogsSort_Click(object sender, RoutedEventArgs e)
+    {
+        _sortHogsByCpu = !_sortHogsByCpu;
+        UpdateHogsSortButtonLabel();
+        RefreshResourceHogs();
+        TxtBottomStatus.Text = _sortHogsByCpu
+            ? L.T("Sorting live processes by real-time CPU % usage.", "កំពុងតម្រៀបកម្មវិធីផ្ទាល់តាមភាគរយប្រើ CPU % ខ្ពស់បំផុត។")
+            : L.T("Sorting live processes by real-time RAM MB usage.", "កំពុងតម្រៀបកម្មវិធីផ្ទាល់តាមទំហំប្រើ RAM ខ្ពស់បំផុត។");
+    }
+
+    private void UpdateHogsSortButtonLabel()
+    {
+        if (BtnToggleHogsSort == null) return;
+        BtnToggleHogsSort.Content = _sortHogsByCpu
+            ? L.T("Sort: CPU %", "តម្រៀប៖ CPU %")
+            : L.T("Sort: RAM", "តម្រៀប៖ RAM");
+    }
+
     private void RefreshResourceHogs()
     {
-        _lastHogs = DesktopEngineerEngine.GetTopResourceHogs(10);
+        _lastHogs = DesktopEngineerEngine.GetTopResourceHogs(10, _sortHogsByCpu);
+        _lastHogsSig = ComputeHogsSignature(_lastHogs, _sortHogsByCpu);
         RenderResourceHogs();
     }
 
@@ -1540,10 +1699,17 @@ public partial class MainWindow : Window
     {
         string locTip = L.T("Open file location in Explorer", "បើកទីតាំងឯកសារកម្មវិធីនេះ");
         string endTip = L.T("Safely end process (system processes protected)", "បិទកម្មវិធីនេះ (ការពារមិនប៉ះ System Windows)");
+        Brush normalBorder = _isLightTheme ? BrushHex("#CBD5E1") : BrushHex("#26375E");
         HogsListControl.ItemsSource = _lastHogs.Select(h => new
         {
             SourceHog = h,
             NamePid = $"{h.Name} ({h.Pid})",
+            CpuText = $"{h.CpuPercent:F1}%",
+            CpuBrush = h.CpuPercent >= 25.0
+                ? AccentBadText
+                : h.CpuPercent >= 6.0
+                    ? AccentWarnText
+                    : AccentGoodText,
             MemText = $"{h.MemoryMb:N0} MB",
             h.ExePath,
             LocateTip = locTip,
@@ -1555,10 +1721,12 @@ public partial class MainWindow : Window
                     : AccentInfoText,
             RowBorder = h.IsSuspiciousPath
                 ? BrushHex("#EF4444")
-                : new SolidColorBrush(Colors.Transparent),
+                : normalBorder,
             PathNote = h.IsSuspiciousPath
-                ? $"⚠ {L.T("Suspicious path", "ផ្លូវសង្ស័យ")}: {h.ExePath}"
-                : (h.ExePath == "-" ? $"CPU: {h.CpuSeconds}s" : h.ExePath)
+                ? $"⚠ {L.T("Suspicious", "ផ្លូវសង្ស័យ")}: {h.ExePath}"
+                : (h.ExePath == "-"
+                    ? L.T("Protected Windows System Process", "ដំណើរការប្រព័ន្ធការពារ Windows")
+                    : h.ExePath)
         }).ToList();
     }
 
@@ -1965,7 +2133,7 @@ public partial class MainWindow : Window
             NoteBrush = c.IsSuspicious ? AccentBadText : AccentGoodText,
             RowBorder = c.IsSuspicious
                 ? BrushHex("#EF4444")
-                : BrushHex("#26375E")
+                : (_isLightTheme ? BrushHex("#CBD5E1") : BrushHex("#26375E"))
         }).ToList();
 
         string openBrLbl = L.T("🌐 Browser", "🌐 Browser");
@@ -2600,6 +2768,7 @@ public partial class MainWindow : Window
     private void RenderLanDevices()
     {
         BdEmptyLan.Visibility = _lastLanDevices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        BdLanTableHeader.Visibility = _lastLanDevices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         string scanBtn = L.T("🔍 Ports", "🔍 ស្កេន Port");
         LanDevicesListControl.ItemsSource = _lastLanDevices.Select(d => new
         {
@@ -3149,6 +3318,7 @@ public partial class MainWindow : Window
     private void RenderCctvDevices()
     {
         BdEmptyCctv.Visibility = _lastCctvDevices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        BdCctvTableHeader.Visibility = _lastCctvDevices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         CctvDevicesListControl.ItemsSource = _lastCctvDevices.Select(c => new
         {
             c.IpAddress,
@@ -3231,7 +3401,9 @@ public partial class MainWindow : Window
         string user = TxtCctvUser?.Text.Trim() ?? "admin";
         string refInfo = CctvEngine.GetBrandFieldReference(brand);
         string urls = CctvEngine.GenerateRtspUrls(brand, ip, port, user);
-        TxtCctvOutput.Text = $"=== {brand} Field Defaults & Discovery Tools ===\n{refInfo}\n\n=== {brand} RTSP & HTTP Snapshot URL Templates ===\n{urls}";
+        string hdr1 = L.T($"=== {brand} Field Defaults & Discovery Tools ===", $"=== ព័ត៌មាន Default IP & ឧបករណ៍ស្វែងរកសម្រាប់ {brand} ===");
+        string hdr2 = L.T($"=== {brand} RTSP & HTTP Snapshot URL Templates ===", $"=== គំរូ Link RTSP & HTTP Snapshot សម្រាប់ {brand} ===");
+        TxtCctvOutput.Text = $"{hdr1}\n{refInfo}\n\n{hdr2}\n{urls}";
     }
 
     private async void BtnProbeCctv_Click(object sender, RoutedEventArgs e)
@@ -3265,6 +3437,114 @@ public partial class MainWindow : Window
         {
             SetClipboardTextSafe(TxtCctvCalcOut.Text);
             TxtBottomStatus.Text = L.T("Copied CCTV storage & RAID calculation!", "បានចម្លងលទ្ធផលគណនា Hard Disk CCTV រួចរាល់!");
+        }
+    }
+
+    private void BtnCopyPoe_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(TxtPoeOut.Text))
+        {
+            SetClipboardTextSafe(TxtPoeOut.Text);
+            TxtBottomStatus.Text = L.T("Copied PoE / Hi-PoE switch budget calculation!", "បានចម្លងលទ្ធផលគណនាថាមពល PoE Switch រួចរាល់!");
+        }
+    }
+
+    private void BtnCopyLens_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(TxtLensOut.Text))
+        {
+            SetClipboardTextSafe(TxtLensOut.Text);
+            TxtBottomStatus.Text = L.T("Copied Lens FoV & DORI calculation!", "បានចម្លងលទ្ធផលគណនា Lens & ចម្ងាយ DORI រួចរាល់!");
+        }
+    }
+
+    private void BtnCopyDcPower_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(TxtDcPowerOut.Text))
+        {
+            SetClipboardTextSafe(TxtDcPowerOut.Text);
+            TxtBottomStatus.Text = L.T("Copied 12V PSU, voltage drop & UPS runtime calculation!", "បានចម្លងលទ្ធផលគណនាភ្លើង 12V & ម៉ោង UPS រួចរាល់!");
+        }
+    }
+
+    private void BtnCopyBsod_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(TxtBsodBox.Text))
+        {
+            SetClipboardTextSafe(TxtBsodBox.Text);
+            TxtBottomStatus.Text = L.T("Copied BSOD Crash Analyzer log!", "បានចម្លងកំណត់ត្រាវិភាគអេក្រង់ខៀវ (BSOD) រួចរាល់!");
+        }
+    }
+
+    private void BtnCopyEvents_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(TxtEventsBox.Text))
+        {
+            SetClipboardTextSafe(TxtEventsBox.Text);
+            TxtBottomStatus.Text = L.T("Copied Windows Event Errors (24h) log!", "បានចម្លងកំណត់ត្រាកំហុស Windows Events រួចរាល់!");
+        }
+    }
+
+    private void BtnCopyNetOutput_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(TxtNetAdminOutput.Text))
+        {
+            SetClipboardTextSafe(TxtNetAdminOutput.Text);
+            TxtBottomStatus.Text = L.T("Copied Network Admin diagnostic output!", "បានចម្លងលទ្ធផលពិនិត្យបណ្តាញ Network រួចរាល់!");
+        }
+    }
+
+    private void BtnCopyConsoleLog_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(TxtConsoleLog.Text))
+        {
+            SetClipboardTextSafe(TxtConsoleLog.Text);
+            TxtBottomStatus.Text = L.T("Copied live activity & audit log!", "បានចម្លងកំណត់ត្រាសកម្មភាពទាំងអស់រួចរាល់!");
+        }
+    }
+
+    private void TxtPingHost_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            BtnPingTest_Click(sender, e);
+        }
+    }
+
+    private void TxtLanSubnet_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            BtnScanLan_Click(sender, e);
+        }
+    }
+
+    private void TxtCctvSubnet_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            BtnScanCctv_Click(sender, e);
+        }
+    }
+
+    private void TxtCctvIp_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            BtnProbeCctv_Click(sender, e);
+        }
+    }
+
+    private void TxtSuspectFilePath_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            BtnVerifySuspectFile_Click(sender, e);
         }
     }
 
@@ -3709,8 +3989,74 @@ public partial class MainWindow : Window
             return true;
         }
 
+        if (btn.Tag is ProcessHogInfo hog)
+        {
+            badge = $"{hog.Name} ({hog.Pid})";
+            symptom = L.T(
+                $"'{hog.Name}' is consuming {hog.CpuPercent:F1}% CPU and {hog.MemoryMb:N0} MB RAM, slowing down or freezing the PC.",
+                $"កម្មវិធី '{hog.Name}' កំពុងស៊ី CPU {hog.CpuPercent:F1}% និង RAM {hog.MemoryMb:N0} MB ធ្វើឱ្យម៉ាស៊ីនយឺត ឬគាំង។");
+            purpose = L.T(
+                "Safely ends this running process in memory (critical Windows OS processes are protected; zero disk files deleted).",
+                "បញ្ជាបិទកម្មវិធីនេះភ្លាមៗដោយសុវត្ថិភាព (ការពារមិនប៉ះ System Windows និងមិនលុបឯកសារឡើយ)។");
+            return true;
+        }
+
+        if (btn.Tag is PortDisplayItem portItem)
+        {
+            badge = $"TCP {portItem.PortText}";
+            symptom = L.T(
+                $"Need to verify which executable owns open TCP port {portItem.PortText} ({portItem.ProcessText}).",
+                $"ចង់ដឹងច្បាស់ថាឯកសារ .exe មួយណាជាអ្នកបើកប្រើ Port {portItem.PortText} ({portItem.ProcessText})។");
+            purpose = L.T(
+                "Opens File Explorer highlighting the exact executable file (or opens Windows Services for kernel services).",
+                "បើកថតទីតាំងឯកសារ .exe របស់កម្មវិធីដែលកំពុងបើក Port នេះដោយផ្ទាល់។");
+            return true;
+        }
+
+        if (btn.Tag is StartupDisplayItem startItem)
+        {
+            badge = $"Startup: {startItem.Name}";
+            symptom = L.T(
+                $"'{startItem.Name}' launches automatically at Windows sign-in, slowing boot or risking persistence.",
+                $"កម្មវិធី '{startItem.Name}' បើកស្វ័យប្រវត្តិរាល់ពេលចូល Windows ធ្វើឱ្យបើកម៉ាស៊ីនយឺត ឬសង្ស័យមេរោគ។");
+            purpose = L.T(
+                "Saves a reversible JSON backup in ITS Vault and removes this entry from Startup Registry safely.",
+                "រក្សាទុក Backup JSON ក្នុង Vault ជាមុន រួចដកវាចេញពីបញ្ជី Startup ដោយសុវត្ថិភាព។");
+            return true;
+        }
+
         switch (btn.Name)
         {
+            case "BtnToggleHogsSort":
+                badge = L.T("Sort Live CPU % / RAM", "ប្តូរតម្រៀប CPU % / RAM");
+                symptom = L.T("Want to switch between finding apps eating the most RAM vs apps spiking CPU % right now.", "ចង់ប្តូរមើលរវាងកម្មវិធីដែលស៊ីទំហំ RAM ធំបំផុត និងកម្មវិធីដែលកំពុងទាញ CPU % ខ្ពស់បំផុតផ្ទាល់។");
+                purpose = L.T("Toggles real-time 1.5s live process sorting between RAM (MB) and CPU (%).", "ប្តូរការតម្រៀបតារាងផ្ទាល់រៀងរាល់ 1.5 វិនាទី រវាងទំហំ RAM និងភាគរយ CPU %។");
+                return true;
+            case "BtnToggleTheme":
+                badge = L.T("Light / Dark Theme", "ប្តូរផ្ទៃ ស / ខ្មៅ");
+                symptom = L.T("Bright office sunlight or dark server-room lighting makes one theme easier on your eyes.", "ពន្លឺថ្ងៃនៅការិយាល័យ ឬបន្ទប់ Server ងងឹត ត្រូវការផ្ទៃពណ៌ដែលស្រួលមើលភ្នែក។");
+                purpose = L.T("Instantly switches the entire app between Daylight White Mode and Cyber Dark Mode.", "ប្តូរពណ៌ផ្ទៃកម្មវិធីទាំងមូលភ្លាមៗរវាងពណ៌ស (Light) និងពណ៌ខ្មៅ (Dark)។");
+                return true;
+            case "BtnToggleLang":
+                badge = L.T("Khmer ⇄ English", "ប្តូរភាសា ខ្មែរ ⇄ English");
+                symptom = L.T("Need full native Khmer explanations or standard English IT terminology.", "ចង់ប្រើភាសាខ្មែរពេញលេញងាយយល់ ឬប្តូរទៅភាសាអង់គ្លេសបច្ចេកទេស។");
+                purpose = L.T("Translates every menu, diagnostic finding, guide, and button across the entire suite instantly.", "បកប្រែគ្រប់ផ្ទាំង ការពន្យល់បញ្ហា និងប៊ូតុងទាំងអស់ក្នុងកម្មវិធីភ្លាមៗ។");
+                return true;
+            case "BtnCopySummary":
+                badge = L.T("Copy IT Ticket Summary", "ចម្លងរបាយការណ៍ Ticket");
+                symptom = L.T("Need to paste PC specs, Serial Number, IP, and detected issues into Telegram, Jira, or Helpdesk.", "ត្រូវការផ្ញើព័ត៌មានម៉ាស៊ីន លេខ Serial និងបញ្ហាដែលរកឃើញទៅក្នុង Telegram ឬប្រព័ន្ធការងារ។");
+                purpose = L.T("Copies a clean plain-text IT Support ticket summary to your clipboard in 1 click.", "ចម្លងអត្ថបទសង្ខេបព័ត៌មានម៉ាស៊ីន និងលទ្ធផលស្កេនទុកក្នុង Clipboard ភ្លាមៗ។");
+                return true;
+            case "BtnExportHtml":
+                badge = L.T("Export Visual HTML Report", "បង្កើតរបាយការណ៍ HTML");
+                symptom = L.T("Need an official diagnostic health report file to hand over to management or a client.", "ត្រូវការឯកសាររបាយការណ៍សុខភាពកុំព្យូទ័រផ្លូវការសម្រាប់ប្រគល់ជូនប្រធាន ឬអតិថិជន។");
+                purpose = L.T("Generates and opens a formatted HTML diagnostic report in your browser.", "បង្កើតនិងបើកឯកសាររបាយការណ៍ HTML ដ៏ស្អាតច្បាស់លាស់ភ្លាមៗ។");
+                return true;
+            case "BtnOpenTelegram":
+                badge = "Telegram @KHIVISAL";
+                symptom = L.T("Need direct contact with @KHIVISAL on Telegram for IT Support assistance.", "ត្រូវការទំនាក់ទំនងផ្ទាល់ទៅកាន់ Telegram @KHIVISAL។");
+                purpose = L.T("Opens https://t.me/KHIVISAL directly.", "បើកចូលទៅកាន់ Telegram @KHIVISAL ភ្លាមៗ។");
+                return true;
             case "BtnScanOutdatedApps":
                 badge = L.T("Check App Updates", "ឆែកកម្មវិធីត្រូវ Update");
                 symptom = L.T("Apps on this PC (Chrome, Zoom, AnyDesk, WinRAR, VC++...) may be outdated, buggy, or vulnerable.", "កម្មវិធីលើម៉ាស៊ីនអាចនៅប្រើជំនាន់ចាស់ៗ ធ្វើឱ្យគាំង មិនស្គាល់មុខងារថ្មី ឬងាយរងមេរោគ។");
@@ -3911,7 +4257,7 @@ public partial class MainWindow : Window
         };
     }
 
-    private sealed class StartupDisplayItem(StartupItemInfo source)
+    private sealed class StartupDisplayItem(StartupItemInfo source, bool isLightTheme)
     {
         public StartupItemInfo Source { get; } = source;
         public string Name => Source.Name;
@@ -3920,8 +4266,8 @@ public partial class MainWindow : Window
         public string LocateLabel => L.T("📂 Locate", "📂 ទីតាំង");
         public string QuarantineLabel => L.T("Quarantine", "ដាក់ដាច់ដោយឡែក");
         public string RiskBadge => Source.IsSuspicious ? $"⚠ {Source.RiskReason}" : "";
-        public Brush RowBorderBrush => Source.IsSuspicious
+        public Brush RowBorderBrush { get; } = source.IsSuspicious
             ? BrushHex("#EF4444")
-            : BrushHex("#334155");
+            : BrushHex(isLightTheme ? "#CBD5E1" : "#334155");
     }
 }

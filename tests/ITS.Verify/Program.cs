@@ -264,7 +264,32 @@ Assert(bulkDelRes.RemovedCount == 2 && bulkDelRes.FailedCount == 0 &&
 try { Directory.Delete(Path.GetDirectoryName(bulkRoot)!, recursive: true); } catch { }
 try { if (Directory.Exists(bulkDelRes.BackupVaultDir)) Directory.Delete(bulkDelRes.BackupVaultDir, recursive: true); } catch { }
 
-// 13. Ticket summary check
+// 13. v5.3 Real-Time Live Per-Process CPU %, Win32 Limited-Info ExePath & Live Network Traffic checks
+string ownExe = DesktopEngineerEngine.TryGetProcessExecutablePath(Environment.ProcessId);
+Assert(ownExe != "-" && File.Exists(ownExe), $"Win32 TryGetProcessExecutablePath resolves live exe without Admin: {Path.GetFileName(ownExe)}");
+
+_ = DesktopEngineerEngine.GetTopResourceHogs(10, sortByCpu: false); // baseline sample
+await Task.Delay(320);
+var hogsByRam = DesktopEngineerEngine.GetTopResourceHogs(10, sortByCpu: false);
+var hogsByCpu = DesktopEngineerEngine.GetTopResourceHogs(10, sortByCpu: true);
+Assert(hogsByRam.Count >= 5 &&
+       hogsByRam.All(h => !h.Name.Equals("Memory Compression", StringComparison.OrdinalIgnoreCase) &&
+                          !h.Name.Equals("Registry", StringComparison.OrdinalIgnoreCase) &&
+                          h.CpuPercent is >= 0.0 and <= 100.0) &&
+       hogsByRam.Count(h => h.ExePath != "-") >= 5,
+    $"Live GetTopResourceHogs excludes pseudo-processes, resolves Win32 ExePaths ({hogsByRam.Count(h => h.ExePath != "-")}/{hogsByRam.Count}), and computes live CPU %");
+Assert(hogsByCpu.Count >= 5, $"GetTopResourceHogs supports CPU % sorting ({hogsByCpu[0].Name}: {hogsByCpu[0].CpuPercent:F1}% CPU, {hogsByCpu[0].MemoryMb:N0} MB)");
+
+LiveMonitor liveMon = new();
+_ = liveMon.SampleCpuMemoryUptime();
+await Task.Delay(200);
+var liveSample = liveMon.SampleCpuMemoryUptime();
+Assert(liveSample.DownKbps >= 0 && liveSample.UpKbps >= 0 &&
+       LiveMetrics.FormatTransferRate(1536) == "1.50 MB/s" &&
+       LiveMetrics.FormatTransferRate(240) == "240 KB/s",
+    $"LiveMonitor samples real-time network throughput cleanly (RX={LiveMetrics.FormatTransferRate(liveSample.DownKbps)}, TX={LiveMetrics.FormatTransferRate(liveSample.UpKbps)})");
+
+// 14. Ticket summary check
 string summary = ReportExporter.BuildPlainTextTicketSummary(snap, issues);
 Assert(summary.Contains(snap.SerialNumber) && summary.Contains("BSOD / Dump"), "Ticket summary includes Serial & BSOD fields");
 

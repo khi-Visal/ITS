@@ -350,10 +350,10 @@ public static class CyberSecurityEngine
         {
             try
             {
+                int pid = p.Id;
                 string name = p.ProcessName;
-                string path = "-";
-                try { path = p.MainModule?.FileName ?? "-"; } catch { }
-                procMap[p.Id] = (name, path);
+                string path = DesktopEngineerEngine.TryGetProcessExecutablePath(pid, p);
+                procMap[pid] = (name, path);
             }
             catch { }
             finally { p.Dispose(); }

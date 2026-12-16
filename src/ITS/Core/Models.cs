@@ -52,8 +52,8 @@ public sealed class DriveHealthInfo
     public required string Name { get; init; }
     public string Label { get; init; } = "";
     public string FileSystem { get; init; } = "";
-    public double TotalGb { get; init; }
-    public double FreeGb { get; init; }
+    public double TotalGb { get; set; }
+    public double FreeGb { get; set; }
     public double UsedPercent => TotalGb > 0 ? Math.Round((TotalGb - FreeGb) / TotalGb * 100, 1) : 0;
     public string SmartStatus { get; init; } = "Unknown";
     public string VolumeHealth { get; init; } = "Healthy";
@@ -352,6 +352,7 @@ public sealed class ProcessHogInfo
     public required string Name { get; init; }
     public int Pid { get; init; }
     public double MemoryMb { get; init; }
+    public double CpuPercent { get; init; }
     public double CpuSeconds { get; init; }
     public string ExePath { get; init; } = "-";
     public bool IsSuspiciousPath { get; init; }

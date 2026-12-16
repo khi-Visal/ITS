@@ -20,7 +20,7 @@ namespace ITS.Setup;
 
 internal static class Program
 {
-    private const string AppVersion = "5.2.0";
+    private const string AppVersion = "5.3.0";
     private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ITS_PRO";
 
     [STAThread]

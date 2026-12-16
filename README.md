@@ -1,10 +1,10 @@
-# ITS PRO v5.2 — 2026-2027 Smart Guided IT Support, App Updater, Cyber Anti-Hack & Pro CCTV Suite
+# ITS PRO v5.3 — 2026-2027 Real-Time Live Telemetry, Smart Guided IT Support, App Updater & Cyber Anti-Hack Suite
 
 <p align="left">
   <img src="src/ITS/Assets/its_256.png" width="84" alt="ITS Logo"/>
 </p>
 
-**ITS PRO v5.2 (`ITS.exe` & `ITS_Setup.exe`)** គឺជាឈុតកម្មវិធីជំនួយការ IT Support ឆ្លាតវៃជំនាន់ថ្មី **2026–2027** & Cyber Anti-Hack គ្រប់ជំនាញសម្រាប់ការងារប្រចាំថ្ងៃ មាន **Smart Guide ពន្យល់ពីបញ្ហា & មុខងារគ្រប់ប៊ូតុង**, **មជ្ឈមណ្ឌល Update កម្មវិធីចាស់ៗ (Update ម្តងមួយ ឬ Update All)**, **ប៊ូតុង Delete All Browser Extensions**, ប្រព័ន្ធ **Live Auto-Sync & Self-Healing UI**, ប៊ូតុងប្តូរផ្ទៃ **ស / ខ្មៅ (Light & Dark Mode)**, ប៊ូតុងរូបភាពប្តូរភាសា **ខ្មែរ ⇄ English**, អាចអូស **Mouse Select & Copy** ទូទាំងកម្មវិធី, និងប្រព័ន្ធការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
+**ITS PRO v5.3 (`ITS.exe` & `ITS_Setup.exe`)** គឺជាឈុតកម្មវិធីជំនួយការ IT Support ឆ្លាតវៃជំនាន់ថ្មី **2026–2027** & Cyber Anti-Hack គ្រប់ជំនាញសម្រាប់ការងារប្រចាំថ្ងៃ មាន **ប្រព័ន្ធ Real-Time Live Telemetry 1.5s (CPU %, RAM, ទីតាំង `.exe` ពិត, ចរាចរណ៍ Network RX/TX ផ្ទាល់, ទំហំ Drive ផ្ទាល់)**, **Smart Guide ពន្យល់ពីបញ្ហា & មុខងារគ្រប់ប៊ូតុង**, **មជ្ឈមណ្ឌល Update កម្មវិធីចាស់ៗ (Update ម្តងមួយ ឬ Update All)**, **ប៊ូតុង Delete All Browser Extensions**, ប្រព័ន្ធ **Live Auto-Sync & Self-Healing UI**, ប៊ូតុងប្តូរផ្ទៃ **ស / ខ្មៅ (Light & Dark Mode)**, ប៊ូតុងរូបភាពប្តូរភាសា **ខ្មែរ ⇄ English**, អាចអូស **Mouse Select & Copy** ទូទាំងកម្មវិធី, និងប្រព័ន្ធការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
 
 📩 **ទំនាក់ទំនង Telegram ផ្ទាល់**: [https://t.me/KHIVISAL](https://t.me/KHIVISAL) (`@KHIVISAL`)
 
@@ -16,23 +16,26 @@
 - **ទាញយកផ្ទាល់**: [https://github.com/khi-Visal/ITS/releases/latest/download/ITS_Setup.exe](https://github.com/khi-Visal/ITS/releases/latest/download/ITS_Setup.exe)
 - មានផ្ទាំង Setup Wizard ទំនើប (**ខ្មែរ / English** + **ផ្ទៃ ស / ខ្មៅ**), បង្កើត Shortcut លើ **Desktop** និង **Start Menu**, ភ្ជាប់សៀវភៅណែនាំ PDF និងអាច **Uninstall** ចេញពី `Windows Settings -> Installed Apps` ដោយស្អាត ១០០% (ឬដំឡើងស្ងាត់តាម `ITS_Setup.exe /S`)។
 
-### ១. Command ខ្លីងាយចាំបំផុត (តាម GitHub Pages `khi-visal.github.io/ITS/go`)
+### ១. Command បើកប្រើភ្លាមៗមិនបញ្ចូលក្នុងម៉ាស៊ីន (លុបចេញពី `%TEMP%` ស្វ័យប្រវត្តិពេលបិទ App)
 បើក `CMD` ឬ `Win + R` រួចវាយ៖
 ```cmd
-powershell irm https://khi-visal.github.io/ITS/go | iex
+powershell -NoP -W Hidden -c "irm https://raw.githubusercontent.com/khi-Visal/ITS/main/docs/go|iex"
 ```
 *(ផ្ទៀងផ្ទាត់ SHA-256 Hash ដោយស្វ័យប្រវត្តិមុនបើក និងលុប File បណ្តោះអាសន្នចេញពី `%TEMP%` ស្វ័យប្រវត្តិពេលបិទកម្មវិធី!)*
 
-> **បើមិនទាន់បើក GitHub Pages**៖ ចូល GitHub Repo **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `/docs` → Save** (ធ្វើតែ ១ ដងគត់ ប្រើឥតគិតថ្លៃជារៀងរហូត និងទទួលបានវេបសាយ Portal ស្អាតនៅ `https://khi-visal.github.io/ITS/`)។
+### ២. Command ទាញយកដំឡើងជា App ជាប់លើម៉ាស៊ីន (បង្កើត Shortcut លើ Desktop & Start Menu)
+```cmd
+powershell -NoP -c "irm https://raw.githubusercontent.com/khi-Visal/ITS/main/docs/install|iex"
+```
 
-### ២. Command `CMD` សុទ្ធពី GitHub Releases (ប្រើរួច លុបចេញពី `%TEMP%` ស្វ័យប្រវត្តិពេលបិទ App)
+### ៣. Command `CMD` សុទ្ធពី GitHub Releases (ប្រើរួច លុបចេញពី `%TEMP%` ស្វ័យប្រវត្តិពេលបិទ App)
 ```cmd
 curl -fLo "%TEMP%\i.exe" https://github.com/khi-Visal/ITS/releases/latest/download/ITS.exe && (start /wait "" "%TEMP%\i.exe" & del /f /q "%TEMP%\i.exe" 2>nul)
 ```
 
 ---
 
-## 🛡️ អ្វីដែលថ្មី និងខ្លាំងពិសេសក្នុង ITS PRO v5.2 (Smart Guided & Bulk Automation Edition)
+## 🛡️ អ្វីដែលថ្មី និងខ្លាំងពិសេសក្នុង ITS PRO v5.3 (Real-Time Live Telemetry & Full-App Polish Edition)
 
 1. **☀️🌙 1-Click Light / Dark Mode + រូបប្តូរភាសា + អូស Mouse Select & Copy គ្រប់កន្លែង**
    - ប្តូរផ្ទៃ **ស (Light Mode)** និង **ខ្មៅ (Dark Mode)** ឬប្តូរភាសា **ខ្មែរ / English** ដោយគ្រាន់តែចុចលើរូបតំណាង (Icon) ១ ដង និងអាចអូស Mouse Copy Serial, IP, MAC, Port, Error ឬលទ្ធផលគណនាគ្រប់ផ្ទាំង។

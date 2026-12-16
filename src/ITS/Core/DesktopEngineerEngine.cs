@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -387,45 +388,181 @@ public static class DesktopEngineerEngine
             : L.T($"Could not change '{serviceName}': {output.Trim()}", $"មិនអាចប្តូរស្ថានភាព '{serviceName}' បានទេ៖ {output.Trim()}"));
     }
 
-    public static List<ProcessHogInfo> GetTopResourceHogs(int topCount = 12)
+    private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+    private static readonly HashSet<string> HiddenKernelPseudoProcesses = new(StringComparer.OrdinalIgnoreCase)
     {
-        List<ProcessHogInfo> hogs = [];
-        foreach (Process p in Process.GetProcesses())
+        "Idle", "System", "Registry", "Memory Compression", "Secure System"
+    };
+
+    private static readonly object ProcCpuLock = new();
+    private static Dictionary<int, long> _prevProcCpu100Ns = new();
+    private static Dictionary<int, double> _lastProcCpuPct = new();
+    private static long _prevProcSampleTs;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetProcessTimes(
+        IntPtr hProcess,
+        out long lpCreationTime,
+        out long lpExitTime,
+        out long lpKernelTime,
+        out long lpUserTime);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryFullProcessImageNameW(
+        IntPtr hProcess,
+        int dwFlags,
+        StringBuilder lpExeName,
+        ref int lpdwSize);
+
+    public static string TryGetProcessExecutablePath(int pid, Process? fallbackProcess = null)
+    {
+        if (pid <= 4) return "-";
+        IntPtr hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (hProc != IntPtr.Zero)
         {
             try
             {
-                if (p.Id is 0 or 4) continue;
-                double memMb = Math.Round(p.WorkingSet64 / 1024.0 / 1024.0, 1);
-                double cpuSec = 0;
-                string path = "-";
-                try { cpuSec = Math.Round(p.TotalProcessorTime.TotalSeconds, 1); } catch { }
-                try { path = p.MainModule?.FileName ?? "-"; } catch { }
-
-                string low = path.ToLowerInvariant();
-                bool suspicious = low != "-" && (low.Contains("\\appdata\\local\\temp\\") ||
-                                                 low.Contains("\\windows\\temp\\") ||
-                                                 low.Contains("\\users\\public\\") ||
-                                                 low.Contains("\\downloads\\"));
-
-                hogs.Add(new ProcessHogInfo
-                {
-                    Name = p.ProcessName,
-                    Pid = p.Id,
-                    MemoryMb = memMb,
-                    CpuSeconds = cpuSec,
-                    ExePath = path,
-                    IsSuspiciousPath = suspicious
-                });
+                StringBuilder sb = new(1024);
+                int cap = sb.Capacity;
+                if (QueryFullProcessImageNameW(hProc, 0, sb, ref cap) && cap > 0)
+                    return sb.ToString();
             }
-            catch { }
-            finally { p.Dispose(); }
+            finally
+            {
+                CloseHandle(hProc);
+            }
         }
 
-        return hogs
-            .OrderByDescending(h => h.IsSuspiciousPath)
-            .ThenByDescending(h => h.MemoryMb)
-            .Take(topCount)
-            .ToList();
+        if (fallbackProcess != null)
+        {
+            try { return fallbackProcess.MainModule?.FileName ?? "-"; } catch { }
+        }
+        return "-";
+    }
+
+    public static List<ProcessHogInfo> GetTopResourceHogs(int topCount = 12, bool sortByCpu = false)
+    {
+        List<ProcessHogInfo> hogs = [];
+        int cpuCores = Math.Max(1, Environment.ProcessorCount);
+
+        lock (ProcCpuLock)
+        {
+            long nowTs = Stopwatch.GetTimestamp();
+            double elapsed100Ns = _prevProcSampleTs > 0
+                ? (nowTs - _prevProcSampleTs) * 10_000_000.0 / Stopwatch.Frequency
+                : 0;
+            bool commitNewBaseline = _prevProcSampleTs == 0 || elapsed100Ns >= 2_500_000; // >= 250ms window
+
+            Dictionary<int, long> nextCpuMap = new();
+            Dictionary<int, double> nextPctMap = new();
+            StringBuilder pathBuf = new(1024);
+
+            foreach (Process p in Process.GetProcesses())
+            {
+                try
+                {
+                    int pid = p.Id;
+                    if (pid <= 4) continue;
+                    string procName = p.ProcessName;
+                    if (HiddenKernelPseudoProcesses.Contains(procName))
+                        continue;
+
+                    double memMb = Math.Round(p.WorkingSet64 / 1024.0 / 1024.0, 1);
+                    double cpuSec = 0;
+                    double cpuPct = 0;
+                    string path = "-";
+
+                    IntPtr hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+                    if (hProc != IntPtr.Zero)
+                    {
+                        try
+                        {
+                            if (GetProcessTimes(hProc, out _, out _, out long kTime, out long uTime))
+                            {
+                                long total100Ns = kTime + uTime;
+                                cpuSec = Math.Round(total100Ns / 10_000_000.0, 1);
+                                nextCpuMap[pid] = total100Ns;
+
+                                if (commitNewBaseline && elapsed100Ns > 0 && _prevProcCpu100Ns.TryGetValue(pid, out long prev100Ns) && total100Ns >= prev100Ns)
+                                {
+                                    double rawPct = ((total100Ns - prev100Ns) / (elapsed100Ns * cpuCores)) * 100.0;
+                                    cpuPct = Math.Round(Math.Clamp(rawPct, 0.0, 100.0), 1);
+                                }
+                                else if (_lastProcCpuPct.TryGetValue(pid, out double cachedPct))
+                                {
+                                    cpuPct = cachedPct;
+                                }
+                                nextPctMap[pid] = cpuPct;
+                            }
+
+                            pathBuf.Clear();
+                            int cap = pathBuf.Capacity;
+                            if (QueryFullProcessImageNameW(hProc, 0, pathBuf, ref cap) && cap > 0)
+                                path = pathBuf.ToString();
+                        }
+                        finally
+                        {
+                            CloseHandle(hProc);
+                        }
+                    }
+
+                    if (path == "-")
+                    {
+                        try { path = p.MainModule?.FileName ?? "-"; } catch { }
+                    }
+
+                    string low = path.ToLowerInvariant();
+                    bool suspicious = low != "-" && (low.Contains("\\appdata\\local\\temp\\") ||
+                                                     low.Contains("\\windows\\temp\\") ||
+                                                     low.Contains("\\users\\public\\") ||
+                                                     low.Contains("\\downloads\\"));
+
+                    hogs.Add(new ProcessHogInfo
+                    {
+                        Name = procName,
+                        Pid = pid,
+                        MemoryMb = memMb,
+                        CpuPercent = cpuPct,
+                        CpuSeconds = cpuSec,
+                        ExePath = path,
+                        IsSuspiciousPath = suspicious
+                    });
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+
+            if (commitNewBaseline)
+            {
+                _prevProcCpu100Ns = nextCpuMap;
+                _lastProcCpuPct = nextPctMap;
+                _prevProcSampleTs = nowTs;
+            }
+        }
+
+        return sortByCpu
+            ? hogs
+                .OrderByDescending(h => h.IsSuspiciousPath)
+                .ThenByDescending(h => h.CpuPercent)
+                .ThenByDescending(h => h.MemoryMb)
+                .Take(topCount)
+                .ToList()
+            : hogs
+                .OrderByDescending(h => h.IsSuspiciousPath)
+                .ThenByDescending(h => h.MemoryMb)
+                .ThenByDescending(h => h.CpuPercent)
+                .Take(topCount)
+                .ToList();
     }
 
     public static async Task<List<WifiCredentialInfo>> GetSavedWifiCredentialsAsync(CancellationToken ct = default)

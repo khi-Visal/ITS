@@ -12,8 +12,14 @@ public sealed record LiveMetrics(
     double RamTotalGb,
     double RamPercent,
     TimeSpan Uptime,
+    double DownKbps,
+    double UpKbps,
     string? NetworkLatencyText,
-    string? PrimaryIp);
+    string? PrimaryIp)
+{
+    public static string FormatTransferRate(double kbps) =>
+        kbps >= 1024.0 ? $"{kbps / 1024.0:F2} MB/s" : $"{kbps:F0} KB/s";
+}
 
 /// <summary>
 /// Zero-overhead native Win32 real-time monitor (GlobalMemoryStatusEx + GetSystemTimes)
@@ -57,19 +63,66 @@ public sealed class LiveMonitor
     private ulong _prevKernel;
     private ulong _prevUser;
     private bool _hasCpuBaseline;
+    private long _prevRxBytes;
+    private long _prevTxBytes;
+    private long _prevNetTs;
 
     public LiveMetrics SampleCpuMemoryUptime()
     {
         int cpu = SampleCpuPercent();
         var (usedGb, totalGb, ramPct) = SampleMemory();
+        var (downKbps, upKbps) = SampleNetworkRatesKbps();
         return new LiveMetrics(
             CpuPercent: cpu,
             RamUsedGb: usedGb,
             RamTotalGb: totalGb,
             RamPercent: ramPct,
             Uptime: TimeSpan.FromMilliseconds(Environment.TickCount64),
+            DownKbps: downKbps,
+            UpKbps: upKbps,
             NetworkLatencyText: null,
             PrimaryIp: null);
+    }
+
+    private (double DownKbps, double UpKbps) SampleNetworkRatesKbps()
+    {
+        try
+        {
+            long rx = 0;
+            long tx = 0;
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                if (nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+                var stats = nic.GetIPStatistics();
+                rx += stats.BytesReceived;
+                tx += stats.BytesSent;
+            }
+
+            long nowTs = Stopwatch.GetTimestamp();
+            if (_prevNetTs == 0)
+            {
+                _prevRxBytes = rx;
+                _prevTxBytes = tx;
+                _prevNetTs = nowTs;
+                return (0, 0);
+            }
+
+            double elapsedSec = (nowTs - _prevNetTs) / (double)Stopwatch.Frequency;
+            if (elapsedSec < 0.15) return (0, 0);
+
+            double downKbps = Math.Max(0, (rx - _prevRxBytes) / 1024.0 / elapsedSec);
+            double upKbps = Math.Max(0, (tx - _prevTxBytes) / 1024.0 / elapsedSec);
+
+            _prevRxBytes = rx;
+            _prevTxBytes = tx;
+            _prevNetTs = nowTs;
+            return (Math.Round(downKbps, 1), Math.Round(upKbps, 1));
+        }
+        catch
+        {
+            return (0, 0);
+        }
     }
 
     private int SampleCpuPercent()
