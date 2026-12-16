@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>ITS_Setup</AssemblyName>
+    <RootNamespace>ITS.Setup</RootNamespace>
+    <ApplicationIcon>..\ITS\Assets\its.ico</ApplicationIcon>
+    <Product>ITS PRO v5.0 Setup Wizard</Product>
+    <Title>ITS PRO v5.0 Setup</Title>
+    <Description>Official Bilingual Setup Installer for ITS PRO v5.0 (2026-2027 Smart Cyber Defense, IT Support, Network &amp; CCTV Suite)</Description>
+    <Version>5.0.0</Version>
+    <Company>KHI VISAL - ITS PRO</Company>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <PayloadZipPath Condition="'$(PayloadZipPath)' == ''">..\..\dist\setup_payload.zip</PayloadZipPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="PresentationFramework" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\ITS\Assets\its_256.png" LogicalName="its_256.png" />
+    <EmbeddedResource Include="..\ITS\Assets\Fonts\NotoSansKhmer-Regular.ttf" LogicalName="NotoSansKhmer-Regular.ttf" />
+    <EmbeddedResource Include="..\ITS\Assets\Fonts\NotoSansKhmer-Bold.ttf" LogicalName="NotoSansKhmer-Bold.ttf" />
+    <EmbeddedResource Include="$(PayloadZipPath)" LogicalName="payload.zip" />
+  </ItemGroup>
+
+</Project>

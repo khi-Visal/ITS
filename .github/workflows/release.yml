@@ -43,7 +43,7 @@ jobs:
             -p:EnableCompressionInSingleFile=true `
             -o release_out
 
-      - name: Generate SHA-256 Checksum & Package User Guide
+      - name: Generate SHA-256 Checksum, Build ITS_Setup.exe & Package User Guide
         shell: pwsh
         run: |
           $exe = "release_out/ITS.exe"
@@ -57,15 +57,23 @@ jobs:
             Copy-Item "docs/ITS_User_Guide.pdf" "release_out/ITS_User_Guide.pdf" -Force
           }
 
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "tools/build-setup.ps1" -PortableExe "release_out/ITS.exe" -UserGuidePdf "release_out/ITS_User_Guide.pdf" -OutputDir "release_out"
+          $setupExe = "release_out/ITS_Setup.exe"
+          if (-not (Test-Path $setupExe)) { throw "ITS_Setup.exe not found after build-setup.ps1!" }
+          $setupHash = (Get-FileHash -Path $setupExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "SETUP_SHA256_HASH=$setupHash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
           Get-ChildItem "release_out" | Select-Object Name, Length
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ITS-Portable-win-x64
+          name: ITS-Portable-and-Setup-win-x64
           path: |
             release_out/ITS.exe
             release_out/ITS.exe.sha256
+            release_out/ITS_Setup.exe
+            release_out/ITS_Setup.exe.sha256
             release_out/ITS_User_Guide.pdf
 
       - name: Publish GitHub Release (on tag push v* or manual release_tag)
@@ -76,17 +84,22 @@ jobs:
           name: ITS PRO ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
           generate_release_notes: true
           files: |
+            release_out/ITS_Setup.exe
+            release_out/ITS_Setup.exe.sha256
             release_out/ITS.exe
             release_out/ITS.exe.sha256
             release_out/ITS_User_Guide.pdf
           body: |
-            ## ITS PRO — Smart IT Support, Network & CCTV Engineering Suite
+            ## ITS PRO v5.0 — 2026-2027 Smart IT Support, Cyber Anti-Hack, Network & CCTV Suite
 
-            ### 1-Line Launch via Windows CMD (No Browser Download Warning):
-            ```cmd
-            curl -fL "https://github.com/${{ github.repository }}/releases/latest/download/ITS.exe" -o "%TEMP%\ITS.exe" && start "" "%TEMP%\ITS.exe"
+            ### 1. Full Windows Setup Installer (Desktop & Start Menu Shortcuts + Uninstaller):
+            - Download **`ITS_Setup.exe`** below (`SHA-256`: `${{ env.SETUP_SHA256_HASH }}`)
+
+            ### 2. Instant 1-Line Launch via PowerShell / CMD (Portable Zero-Footprint Mode):
+            ```powershell
+            powershell -ep Bypass -c "irm https://khi-visal.github.io/ITS/go | iex"
             ```
 
-            ### SHA-256 Verification
-            - `ITS.exe`: `${{ env.SHA256_HASH }}`
-            - Verify locally: `certutil -hashfile "%TEMP%\ITS.exe" SHA256`
+            ### SHA-256 Checksums
+            - `ITS_Setup.exe`: `${{ env.SETUP_SHA256_HASH }}`
+            - `ITS.exe` (Portable): `${{ env.SHA256_HASH }}`

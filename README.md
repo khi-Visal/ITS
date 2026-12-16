@@ -10,7 +10,11 @@
 
 ---
 
-## ⚡ ដំណើរការលើម៉ាស៊ីនអតិថិជនតាម Command ខ្លី (Auto SHA-256 Verify + Auto-Clean)
+## 💿 ទាញយក Setup Installer ឬដំណើរការលើម៉ាស៊ីនអតិថិជនតាម Command ខ្លី
+
+### ០. ឯកសារដំឡើងពេញលេញ (`ITS_Setup.exe` — សម្រាប់ផ្ញើឱ្យគេដំឡើងលើម៉ាស៊ីន)
+- **ទាញយកផ្ទាល់**: [https://github.com/khi-Visal/ITS/releases/latest/download/ITS_Setup.exe](https://github.com/khi-Visal/ITS/releases/latest/download/ITS_Setup.exe)
+- មានផ្ទាំង Setup Wizard ទំនើប (**ខ្មែរ / English** + **ផ្ទៃ ស / ខ្មៅ**), បង្កើត Shortcut លើ **Desktop** និង **Start Menu**, ភ្ជាប់សៀវភៅណែនាំ PDF និងអាច **Uninstall** ចេញពី `Windows Settings -> Installed Apps` ដោយស្អាត ១០០% (ឬដំឡើងស្ងាត់តាម `ITS_Setup.exe /S`)។
 
 ### ១. Command ខ្លីងាយចាំបំផុត (តាម GitHub Pages `khi-visal.github.io/ITS/go`)
 បើក `CMD` ឬ `Win + R` រួចវាយ៖
