@@ -9,10 +9,10 @@
     <AssemblyName>ITS</AssemblyName>
     <RootNamespace>ITS</RootNamespace>
     <ApplicationIcon>Assets\its.ico</ApplicationIcon>
-    <Product>ITS PRO v5.0 - 2026-2027 Smart Cyber Defense &amp; IT Engineering Suite</Product>
+    <Product>ITS PRO v5.1 - 2026-2027 Live Reactive Cyber Defense &amp; IT Engineering Suite</Product>
     <Title>ITS PRO</Title>
-    <Description>Fast, safe, portable 2026-2027 Smart IT Support, Cyber Anti-Hack Shield, Desktop Engineering, Network Admin, and Pro CCTV suite.</Description>
-    <Version>5.0.0</Version>
+    <Description>Fast, safe, live-reactive 2026-2027 Smart IT Support, Cyber Anti-Hack Shield, Desktop Engineering, Network Admin, and Pro CCTV suite.</Description>
+    <Version>5.1.0</Version>
     <Company>ITS Toolkit</Company>
   </PropertyGroup>
 

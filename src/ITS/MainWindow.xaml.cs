@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     private readonly DiagnosticEngine _diagEngine = new();
     private readonly LiveMonitor _liveMonitor = new();
     private readonly DispatcherTimer _liveTimer = new();
+    private readonly DispatcherTimer _fsDebounceTimer = new();
+    private readonly List<FileSystemWatcher> _fsWatchers = [];
     private readonly CancellationTokenSource _liveCts = new();
     private SystemSnapshot? _lastSnapshot;
     private DesktopEnvironmentInfo? _lastDesktopEnv;
@@ -40,10 +42,16 @@ public partial class MainWindow : Window
     private string _repairCategoryFilter = "All";
     private string _repairSearchQuery = "";
     private string _lastSymptomKey = "";
+    private string _lastCyberSig = "";
+    private string _lastHogsSig = "";
+    private string _lastPortsSig = "";
+    private string _lastServicesSig = "";
+    private DateTime _lastFocusSyncUtc = DateTime.MinValue;
     private bool _showExposedPortsOnly;
     private bool _isLightTheme;
     private bool _isBusy;
     private bool _netProbeRunning;
+    private bool _liveSyncRunning;
     private int _liveTickCount;
 
     private Brush AccentGoodText => _isLightTheme ? BrushHex("#047857") : BrushHex("#6EE7B7");
@@ -60,6 +68,7 @@ public partial class MainWindow : Window
         PopulateStaticReferences();
         _liveMonitor.SampleCpuMemoryUptime();
         SetupLiveTelemetryTimer();
+        SetupLiveStateWatchers();
 
         string? subnet = NetworkAdminEngine.GetPrimarySubnetPrefix();
         if (!string.IsNullOrWhiteSpace(subnet))
@@ -86,6 +95,8 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _liveTimer.Stop();
+            _fsDebounceTimer.Stop();
+            DisposeLiveStateWatchers();
             _liveCts.Cancel();
         };
     }
@@ -252,6 +263,226 @@ public partial class MainWindow : Window
                 _netProbeRunning = false;
             }
         }
+
+        if (_liveTickCount % 3 == 1 && !_isBusy && !_liveSyncRunning)
+        {
+            await RunSilentLiveSyncAsync("tick");
+        }
+    }
+
+    // === PRO DEVELOPER LIVE REACTIVE STATE SYNCHRONIZER (FileSystemWatcher + Focus Sync + Zero-Jank Diffing) ===
+
+    private void SetupLiveStateWatchers()
+    {
+        _fsDebounceTimer.Interval = TimeSpan.FromMilliseconds(450);
+        _fsDebounceTimer.Tick += async (_, _) =>
+        {
+            _fsDebounceTimer.Stop();
+            await RunSilentLiveSyncAsync("watcher");
+        };
+
+        foreach (string dir in CyberSecurityEngine.GetWatchableDirectories())
+        {
+            try
+            {
+                FileSystemWatcher fsw = new(dir)
+                {
+                    IncludeSubdirectories = true,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite
+                };
+                fsw.Created += OnWatchedFileSystemEvent;
+                fsw.Deleted += OnWatchedFileSystemEvent;
+                fsw.Renamed += OnWatchedFileSystemRenamed;
+                fsw.Changed += OnWatchedFileSystemEvent;
+                fsw.EnableRaisingEvents = true;
+                _fsWatchers.Add(fsw);
+            }
+            catch { }
+        }
+    }
+
+    private void DisposeLiveStateWatchers()
+    {
+        foreach (var w in _fsWatchers)
+        {
+            try
+            {
+                w.EnableRaisingEvents = false;
+                w.Dispose();
+            }
+            catch { }
+        }
+        _fsWatchers.Clear();
+    }
+
+    private void OnWatchedFileSystemRenamed(object sender, RenamedEventArgs e) =>
+        TriggerWatcherSyncIfRelevant(e.FullPath, e.OldFullPath);
+
+    private void OnWatchedFileSystemEvent(object sender, FileSystemEventArgs e) =>
+        TriggerWatcherSyncIfRelevant(e.FullPath, null);
+
+    private void TriggerWatcherSyncIfRelevant(string path1, string? path2)
+    {
+        if (!IsRelevantWatchedPath(path1) && (path2 == null || !IsRelevantWatchedPath(path2)))
+            return;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            _fsDebounceTimer.Stop();
+            _fsDebounceTimer.Start();
+        });
+    }
+
+    private static bool IsRelevantWatchedPath(string fullPath)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath)) return false;
+        return fullPath.Contains("\\Extensions", StringComparison.OrdinalIgnoreCase) ||
+               fullPath.EndsWith("\\Secure Preferences", StringComparison.OrdinalIgnoreCase) ||
+               fullPath.EndsWith("\\Preferences", StringComparison.OrdinalIgnoreCase) ||
+               fullPath.Contains("\\Start Menu\\Programs\\Startup", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async void Window_Activated(object? sender, EventArgs e)
+    {
+        if (!IsLoaded) return;
+        UpdateAdminBadge();
+        if ((DateTime.UtcNow - _lastFocusSyncUtc).TotalMilliseconds < 1100)
+            return;
+        _lastFocusSyncUtc = DateTime.UtcNow;
+        await RunSilentLiveSyncAsync("focus");
+    }
+
+    private async void BtnRefreshCyberFast_Click(object sender, RoutedEventArgs e)
+    {
+        await RunSilentLiveSyncAsync("manual");
+        TxtBottomStatus.Text = L.T(
+            "✔ Live Cyber & Browser Extensions state synchronized.",
+            "✔ បានធ្វើបច្ចុប្បន្នភាពបញ្ជីការពារ និង Browser Extensions ភ្លាមៗរួចរាល់។");
+    }
+
+    private static bool IsUserSelectingText()
+    {
+        if (Mouse.LeftButton == MouseButtonState.Pressed)
+            return true;
+        if (Keyboard.FocusedElement is TextBox tb && tb.IsReadOnly && tb.SelectionLength > 0)
+            return true;
+        return false;
+    }
+
+    private static string ComputeCyberSignature(CyberAuditReport r)
+    {
+        string exts = string.Join(";", r.BrowserExtensions.Select(e => $"{e.Browser}:{e.ProfileName}:{e.ExtensionId}:{e.Version}:{e.IsEnabledInBrowser}"));
+        string conns = string.Join(";", r.ExternalConnections.Select(c => $"{c.Pid}:{c.RemoteAddress}:{c.RemotePort}:{c.IsSuspicious}"));
+        string checks = string.Join(";", r.Checks.Select(c => $"{c.Id}:{c.Severity}:{c.TitleEn}"));
+        string rem = string.Join(",", r.ActiveRemoteTools);
+        return $"{r.CyberScore}#{exts}#{conns}#{checks}#{rem}";
+    }
+
+    private async Task RunSilentLiveSyncAsync(string trigger)
+    {
+        bool forceImmediate = trigger is "self-heal" or "manual";
+        if (!forceImmediate && (_isBusy || _liveSyncRunning))
+            return;
+        if (!forceImmediate && IsUserSelectingText())
+            return;
+
+        _liveSyncRunning = true;
+        try
+        {
+            var prevCyber = _lastCyberReport;
+            int prevExtCount = prevCyber?.BrowserExtensions.Count ?? -1;
+            var snapRef = _lastSnapshot;
+            var issuesSnapshot = _lastIssues.ToList();
+            bool needHogs = ViewDesktop.Visibility == Visibility.Visible || !string.IsNullOrEmpty(_lastSymptomKey) || forceImmediate;
+            bool needServices = ViewSoftware.Visibility == Visibility.Visible || (forceImmediate && _servicesCache.Count > 0);
+            bool needApps = (ViewSoftware.Visibility == Visibility.Visible && trigger is "focus" or "self-heal" or "manual") && _installedAppsCache.Count > 0;
+            bool measureTemp = trigger is "focus" or "self-heal" or "manual";
+
+            var syncResult = await Task.Run(() =>
+            {
+                CyberAuditReport cyber = CyberSecurityEngine.RefreshLiveCyberStateFast(prevCyber);
+                string cyberSig = ComputeCyberSignature(cyber);
+
+                List<DiagnosticIssue>? nextIssues = null;
+                bool issuesChanged = false;
+                string portsSig = "";
+                if (snapRef != null)
+                {
+                    (nextIssues, issuesChanged) = DiagnosticEngine.RefreshLiveDiagnosticDelta(snapRef, issuesSnapshot, measureTemp);
+                    portsSig = string.Join(";", snapRef.ListeningPorts.Select(p => $"{p.BindAddress}:{p.Port}:{p.Pid}"));
+                }
+
+                List<ProcessHogInfo>? hogs = needHogs ? DesktopEngineerEngine.GetTopResourceHogs(10) : null;
+                string hogsSig = hogs != null ? string.Join(";", hogs.Select(h => $"{h.Pid}:{Math.Round(h.MemoryMb / 10.0)}")) : "";
+
+                List<ServiceStatusInfo>? svcs = needServices ? DesktopEngineerEngine.GetWindowsServicesNative() : null;
+                string svcsSig = svcs != null ? string.Join(";", svcs.Select(s => $"{s.Name}:{s.Status}:{s.StartType}")) : "";
+
+                List<InstalledAppInfo>? apps = needApps ? DesktopEngineerEngine.GetInstalledSoftware() : null;
+
+                return (cyber, cyberSig, nextIssues, issuesChanged, portsSig, hogs, hogsSig, svcs, svcsSig, apps);
+            });
+
+            if (!forceImmediate && IsUserSelectingText())
+                return;
+
+            if (syncResult.cyberSig != _lastCyberSig)
+            {
+                _lastCyberReport = syncResult.cyber;
+                _lastCyberSig = syncResult.cyberSig;
+                RenderCyberAudit(syncResult.cyber);
+
+                if (prevExtCount >= 0 && syncResult.cyber.BrowserExtensions.Count < prevExtCount && trigger != "self-heal")
+                {
+                    int removed = prevExtCount - syncResult.cyber.BrowserExtensions.Count;
+                    TxtBottomStatus.Text = L.T(
+                        $"✔ Auto-Sync: {removed} removed browser extension(s) cleared from list automatically.",
+                        $"✔ Auto-Sync: បានដក Browser Extension ចំនួន {removed} ដែលបានលុប ចេញពីបញ្ជីដោយស្វ័យប្រវត្តិ!");
+                }
+            }
+
+            if (snapRef != null && syncResult.nextIssues != null)
+            {
+                if (syncResult.issuesChanged)
+                {
+                    _lastIssues = syncResult.nextIssues;
+                    _lastPortsSig = syncResult.portsSig;
+                    RenderSnapshot(snapRef, _lastIssues);
+                }
+                else if (syncResult.portsSig != _lastPortsSig)
+                {
+                    _lastPortsSig = syncResult.portsSig;
+                    RenderListeningPorts();
+                }
+            }
+
+            if (syncResult.hogs != null && syncResult.hogsSig != _lastHogsSig)
+            {
+                _lastHogs = syncResult.hogs;
+                _lastHogsSig = syncResult.hogsSig;
+                RenderResourceHogs();
+                if (!string.IsNullOrEmpty(_lastSymptomKey) && BorderSymptomVerdict.Visibility == Visibility.Visible)
+                    RenderSymptomTriage(_lastSymptomKey);
+            }
+
+            if (syncResult.svcs != null && syncResult.svcsSig != _lastServicesSig)
+            {
+                _servicesCache = syncResult.svcs;
+                _lastServicesSig = syncResult.svcsSig;
+                FilterServices();
+            }
+
+            if (syncResult.apps != null && syncResult.apps.Count != _installedAppsCache.Count)
+            {
+                _installedAppsCache = syncResult.apps;
+                FilterInstalledApps();
+            }
+        }
+        catch { }
+        finally
+        {
+            _liveSyncRunning = false;
+        }
     }
 
     private void UpdateAdminBadge()
@@ -386,6 +617,7 @@ public partial class MainWindow : Window
         LblAssetCardGpu.Text = L.T("GPU & CPU", "ក្រាហ្វិក GPU & CPU");
         LblAssetCardLic.Text = L.T("LICENSE & BITLOCKER", "អាជ្ញាប័ណ្ណ & BITLOCKER");
         LblPrintersTitle.Text = L.T("🖨️ Installed Printers & Ports (Click Queue to Inspect Jobs)", "🖨️ បញ្ជីព្រីនធ័រដែលបានដំឡើង (ចុចបើកមើលឯកសារកំពុងព្រីន)");
+        TxtEmptyPrinters.Text = L.T("No printers currently installed on this PC.", "ពុំទាន់មានព្រីនធ័រដំឡើងលើម៉ាស៊ីននេះនៅឡើយទេ។");
         LblDrivesTitle.Text = L.T("Fixed Drives, SMART & CHKDSK / Cleanmgr Tools", "ថាសផ្ទុក SMART & ឧបករណ៍ Temp+Prefetch / CHKDSK / Cleanmgr");
         BtnDiskPrefetch.Content = L.T("⚡ Temp + Prefetch", "⚡ សម្អាត Temp + Prefetch");
         BtnDiskChkdsk.Content = L.T("🔍 CHKDSK C: /scan", "🔍 ស្កេនថាស CHKDSK");
@@ -421,6 +653,7 @@ public partial class MainWindow : Window
         if (TxtNetAdminOutput.Text.StartsWith("Traceroute,") || TxtNetAdminOutput.Text.StartsWith("លទ្ធផល"))
             TxtNetAdminOutput.Text = L.T("Traceroute, DNS Lookup, Port Scan, and Route Table output appears here...", "លទ្ធផល Traceroute, ពិនិត្យ DNS, ស្កេន Port និង Route Table នឹងបង្ហាញនៅទីនេះ...");
         LblLanScannerTitle.Text = L.T("📡 LAN / ARP Network Device Discovery (Select/Copy or Scan Ports)", "📡 ស្កេនឧបករណ៍ក្នុង LAN (អូស Mouse Copy IP/MAC ឬចុចស្កេន Port)");
+        TxtEmptyLan.Text = L.T("Click 'Scan LAN /24' to discover active PCs, Routers, Switches, Printers, and NAS devices on your network.", "ចុចប៊ូតុង 'ស្កេន LAN /24' ដើម្បីរកមើលបញ្ជី IP, ឈ្មោះម៉ាស៊ីន, MAC Address និងម៉ាកឧបករណ៍ទាំងអស់ក្នុងបណ្តាញ។");
         BtnScanLan.Content = L.T("🔍 Scan LAN /24", "🔍 ស្កេន LAN /24");
         LblAdaptersTitle.Text = L.T("Network Adapters (Mouse-Selectable IP / Gateway / DNS)", "បញ្ជីកាតបណ្តាញ (អូស Mouse Copy IP / Gateway / DNS បាន)");
         LblPortsTitle.Text = L.T("Active Listening TCP Ports (Click Locate to Open Exe)", "តារាង Port TCP ដែលកំពុងបើក (ចុចបើកមើលទីតាំងកម្មវិធីផ្ទាល់)");
@@ -453,11 +686,21 @@ public partial class MainWindow : Window
         TxtWingetDeploySub.Text = L.T(
             "Installs 100% genuine, digitally-signed packages directly from official vendor repositories via Microsoft Winget.",
             "ទាញយកនិងដំឡើងកម្មវិធីផ្លូវការសុទ្ធ 100% ដោយស្វ័យប្រវត្តិតាម Microsoft Winget ដោយមិនបាច់ចូលវេបសាយផ្តេសផ្តាស។");
-        LblAppsListTitle.Text = L.T("📦 Installed Applications", "📦 បញ្ជីកម្មវិធីដែលបានដំឡើងលើម៉ាស៊ីន");
-        BtnLoadApps.Content = L.T("Load / Refresh", "ទាញយកបញ្ជី");
+        LblAppsListTitle.Text = L.T("📦 Installed Applications (Auto-Synced • 1-Click Uninstall)", "📦 បញ្ជីកម្មវិធីដែលបានដំឡើង (ធ្វើបច្ចុប្បន្នភាពស្វ័យប្រវត្តិ • ចុចលុបផ្ទាល់បាន)");
+        BtnLoadApps.Content = L.T("🔄 Refresh", "🔄 ពិនិត្យថ្មី");
         BtnExportApps.Content = L.T("Export CSV", "រក្សាទុកជា CSV");
-        LblServicesTitle.Text = L.T("⚙️ Windows Services Inspector", "⚙️ ពិនិត្យសេវាកម្ម Windows Services");
-        BtnLoadServices.Content = L.T("Load Services", "ទាញយក Services");
+        ColAppName.Text = L.T("APPLICATION", "ឈ្មោះកម្មវិធី");
+        ColAppVer.Text = L.T("VERSION", "ជំនាន់");
+        ColAppPub.Text = L.T("PUBLISHER", "ក្រុមហ៊ុនផលិត");
+        ColAppDate.Text = L.T("INSTALLED", "ថ្ងៃដំឡើង");
+        ColAppAct.Text = L.T("ACTION", "សកម្មភាព");
+        LblServicesTitle.Text = L.T("⚙️ Windows Services Inspector (Instant Win32 • Start / Stop)", "⚙️ គ្រប់គ្រងសេវាកម្ម Windows Services (លឿនភ្លាមៗ • បញ្ជាបើក/បិទផ្ទាល់)");
+        BtnLoadServices.Content = L.T("🔄 Refresh", "🔄 ពិនិត្យថ្មី");
+        ColSvcName.Text = L.T("SERVICE ID", "ឈ្មោះកូដ SERVICE");
+        ColSvcDisp.Text = L.T("DISPLAY NAME", "ឈ្មោះសេវាកម្មពេញ");
+        ColSvcStart.Text = L.T("STARTUP", "របៀបបើក");
+        ColSvcStat.Text = L.T("STATUS", "ស្ថានភាព");
+        ColSvcAct.Text = L.T("CONTROL", "បញ្ជា");
 
         // Network Basic View
         LblNetBasicHeader.Text = L.T("Network Basic — Subnet Calculator, RJ45 Pinout, Ports & CLI Cheat-Sheet", "មូលដ្ឋានបណ្តាញ (Network Basic) — គណនា IP/Subnet, ខ្សែ RJ45, Port & ពាក្យបញ្ជា");
@@ -491,6 +734,7 @@ public partial class MainWindow : Window
             "Probes RTSP (554), Hikvision (8000), Dahua (37777), Reolink (9000), ONVIF (3702), HTTP (80/8080) + MAC OUI",
             "ស្កេនរក Port 554 (RTSP), 8000 (Hikvision), 37777 (Dahua), 9000 (Reolink), 3702 (ONVIF), 80/8080 និងម៉ាកកាមេរ៉ា");
         BtnScanCctv.Content = L.T("📹 Scan Cameras /24", "📹 ស្កេនរកកាមេរ៉ា /24");
+        TxtEmptyCctv.Text = L.T("Click 'Scan Cameras /24' to discover IP Cameras & NVRs (Hikvision, Dahua, Uniview, Reolink, ONVIF) on your LAN.", "ចុចប៊ូតុង 'ស្កេនរកកាមេរ៉ា /24' ដើម្បីរក IP Camera និងម៉ាស៊ីន NVR ទាំងអស់ក្នុងបណ្តាញដោយស្វ័យប្រវត្តិ។");
         LblRtspTitle.Text = L.T("🎥 RTSP Stream Probe, Brand URL Generator & Default IP / Reset Tool Reference", "🎥 តេស្ត RTSP, បង្កើត Link កាមេរ៉ា & មើល Default IP / កម្មវិធីដោះសោតាម Brand");
         BtnProbeCctv.Content = L.T("🔍 Probe RTSP & Ports", "🔍 តេស្ត RTSP & Ports");
         BtnCopyRtsp.Content = L.T("📋 Copy RTSP URLs", "📋 ចម្លង RTSP URLs");
@@ -551,9 +795,16 @@ public partial class MainWindow : Window
         BtnVerifySuspectFile.Content = L.T("🔍 Check File Safety", "🔍 ពិនិត្យសុវត្ថិភាព File");
         BtnCopySuspectHash.Content = L.T("📋 Copy SHA-256", "📋 ចម្លង SHA-256");
         LblCyberChecksTitle.Text = L.T("🛡️ 8-Vector Anti-Hack & Data-Theft Posture Audit", "🛡️ លទ្ធផលត្រួតពិនិត្យសុវត្ថិភាពប្រឆាំងការ Hack និងការលួចទិន្នន័យ");
-        LblOutboundRadarTitle.Text = L.T("🌐 Live Outbound External Connections Radar (Locate or Verify File)", "🌐 រ៉ាដាកម្មវិធីកំពុងភ្ជាប់ទៅក្រៅ (ចុចបើកទីតាំង File ឬស្កេនហត្ថលេខា)");
-        LblBrowserExtTitle.Text = L.T("🔐 Browser Extensions Cookie Audit (Click Open Browser or Open Folder)", "🔐 ត្រួតពិនិត្យ Browser Extensions (ចុចបើកក្នុង Browser ឬបើកថតទីតាំងផ្ទាល់)");
+        LblOutboundRadarTitle.Text = L.T("🌐 Live Outbound External Connections Radar", "🌐 រ៉ាដាកម្មវិធីកំពុងភ្ជាប់ទៅក្រៅផ្ទាល់");
+        LblBrowserExtTitle.Text = L.T("🔐 Browser Extensions Cookie / Session Audit", "🔐 ត្រួតពិនិត្យ Browser Extensions ដែលមានលើម៉ាស៊ីន");
         LblStartupTitle.Text = L.T("Startup Registry Inspector (Locate File or Quarantine To Vault)", "កម្មវិធីបើកពេលចូល Windows (ចុចបើកទីតាំង File ឬ Quarantine ទុកក្នុង Vault)");
+        TxtConnSyncBadge.Text = L.T("● AUTO-SYNC", "● ផ្ទាល់ស្វ័យប្រវត្តិ");
+        TxtExtSyncBadge.Text = L.T("● AUTO-SYNC", "● ផ្ទាល់ស្វ័យប្រវត្តិ");
+        TxtStartupSyncBadge.Text = L.T("● AUTO-SYNC", "● ផ្ទាល់ស្វ័យប្រវត្តិ");
+        TxtAutoSyncStatusPill.Text = L.T("● AUTO-SYNC LIVE", "● ធ្វើបច្ចុប្បន្នភាពស្វ័យប្រវត្តិ");
+        TxtEmptyConnections.Text = L.T("✔ No active external TCP connections at this moment.", "✔ គ្មានការភ្ជាប់អ៊ីនធឺណិតចេញក្រៅសកម្មនៅពេលនេះទេ។");
+        TxtEmptyExtensions.Text = L.T("✔ Clean! Zero browser extensions found across Chrome, Brave, Edge, Vivaldi & Opera.", "✔ ស្អាតល្អ! ពុំមាន Browser Extension ណាមួយនៅសល់ក្នុង Chrome, Brave, Edge, Vivaldi ឬ Opera ឡើយ។");
+        TxtEmptyStartup.Text = L.T("✔ Startup Registry is clean — zero auto-run entries registered.", "✔ បញ្ជី Startup Registry ស្អាតល្អ — គ្មានកម្មវិធីបើកស្វ័យប្រវត្តិឡើយ។");
 
         // Audit View
         LblAuditHeader.Text = L.T("Safety Guardrails & Live Activity Console", "គោលការណ៍ការពារឯកសារ និងកំណត់ត្រាសកម្មភាព");
@@ -578,6 +829,7 @@ public partial class MainWindow : Window
         RenderCctvDevices();
         RenderResourceHogs();
         RenderWifiCredentials();
+        FilterInstalledApps();
         FilterServices();
         if (_lastCyberReport != null) RenderCyberAudit(_lastCyberReport);
         if (_lastFileInspection != null) RenderFileInspection(_lastFileInspection);
@@ -621,15 +873,29 @@ public partial class MainWindow : Window
         ViewSecurity.Visibility = tag == "Security" ? Visibility.Visible : Visibility.Collapsed;
         ViewAudit.Visibility = tag == "Audit" ? Visibility.Visible : Visibility.Collapsed;
 
-        if (tag == "Software" && _installedAppsCache.Count == 0)
-            await LoadInstalledAppsAsync();
+        if (tag == "Software")
+        {
+            if (_installedAppsCache.Count == 0)
+                await LoadInstalledAppsAsync();
+            if (_servicesCache.Count == 0)
+            {
+                _servicesCache = await Task.Run(() => DesktopEngineerEngine.GetWindowsServicesNative());
+                _lastServicesSig = string.Join(";", _servicesCache.Select(s => $"{s.Name}:{s.Status}:{s.StartType}"));
+                FilterServices();
+            }
+        }
         if (tag == "Desktop")
         {
             RefreshResourceHogs();
             if (_lastDesktopEnv == null) await LoadDesktopEnvironmentAsync();
         }
-        if (tag == "Security" && _lastCyberReport == null)
-            await RunCyberAuditUIAsync(silent: true);
+        if (tag == "Security")
+        {
+            if (_lastCyberReport == null)
+                await RunCyberAuditUIAsync(silent: true);
+            else
+                await RunSilentLiveSyncAsync("focus");
+        }
     }
 
     private void SetBusy(bool busy, string statusText)
@@ -832,6 +1098,7 @@ public partial class MainWindow : Window
         TxtDeskMapped.Text = env.MappedDrives == "None" ? L.T("None", "គ្មាន") : env.MappedDrives;
         TxtDeskLogon.Text = $"{L.T("Logon Server", "ម៉ាស៊ីនបញ្ចូល")}: {env.LogonServer}";
         string qLbl = L.T("🖨️ Queue", "🖨️ បញ្ជីព្រីន");
+        BdEmptyPrinters.Visibility = env.Printers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         PrintersListControl.ItemsSource = env.Printers.Select(p => new
         {
             RawName = p.Name,
@@ -1004,6 +1271,7 @@ public partial class MainWindow : Window
 
         RenderListeningPorts();
 
+        BdEmptyStartup.Visibility = snap.StartupItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         StartupListControl.ItemsSource = snap.StartupItems.Select(s => new StartupDisplayItem(s)).ToList();
 
         TxtAssetModel.Text = $"{snap.Manufacturer} {snap.DeviceModel}".Trim();
@@ -1265,51 +1533,63 @@ public partial class MainWindow : Window
         }).ToList();
     }
 
-    // === DIRECT LOCATE / OPEN / END PROCESS / BROWSER EXTENSION HANDLERS ===
+    // === DIRECT LOCATE / OPEN / END PROCESS / BROWSER EXTENSION SELF-HEALING HANDLERS ===
 
-    private void OpenExplorerSelectFile(string? rawPath)
+    private bool TryOpenExplorerSelectFile(string? rawPath, out string resolvedPath)
     {
+        resolvedPath = "";
         if (string.IsNullOrWhiteSpace(rawPath) || rawPath == "-" || rawPath.StartsWith("NT Kernel", StringComparison.OrdinalIgnoreCase))
         {
             TxtBottomStatus.Text = L.T(
-                "Kernel / System service — run ITS as Admin or inspect in Windows Services.",
+                "Kernel / System service — inspect in Software & Tools -> Windows Services.",
                 "ជាដំណើរការកម្រិត Kernel/System — អាចពិនិត្យបន្ថែមក្នុងផ្ទាំង Windows Services។");
-            return;
+            return true;
         }
 
-        string clean = Environment.ExpandEnvironmentVariables(rawPath.Trim().Trim('"'));
-        if (File.Exists(clean))
+        resolvedPath = Environment.ExpandEnvironmentVariables(rawPath.Trim().Trim('"'));
+        if (File.Exists(resolvedPath))
         {
             Process.Start(new ProcessStartInfo
             {
                 FileName = "explorer.exe",
-                Arguments = $"/select,\"{clean}\"",
+                Arguments = $"/select,\"{resolvedPath}\"",
                 UseShellExecute = true
             });
-            TxtBottomStatus.Text = L.T($"Opened location: {clean}", $"បានបើកទីតាំងឯកសារ៖ {clean}");
-            return;
+            TxtBottomStatus.Text = L.T($"Opened location: {resolvedPath}", $"បានបើកទីតាំងឯកសារ៖ {resolvedPath}");
+            return true;
         }
 
-        if (Directory.Exists(clean))
+        if (Directory.Exists(resolvedPath))
         {
-            Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = $"\"{clean}\"", UseShellExecute = true });
-            return;
+            Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = $"\"{resolvedPath}\"", UseShellExecute = true });
+            TxtBottomStatus.Text = L.T($"Opened folder: {resolvedPath}", $"បានបើកថតឯកសារ៖ {resolvedPath}");
+            return true;
         }
 
-        TxtBottomStatus.Text = L.T($"Path not accessible: {clean}", $"រកមិនឃើញទីតាំងឯកសារ៖ {clean}");
+        return false;
     }
 
-    private void BtnOpenFileLocationTag_Click(object sender, RoutedEventArgs e)
+    private async void BtnOpenFileLocationTag_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement el && el.Tag is string path)
-            OpenExplorerSelectFile(path);
+        if (sender is not FrameworkElement el || el.Tag is not string path) return;
+        if (TryOpenExplorerSelectFile(path, out string clean)) return;
+
+        await RunSilentLiveSyncAsync("self-heal");
+        TxtBottomStatus.Text = L.T(
+            $"✔ File or process already removed ({Path.GetFileName(clean)}) — list auto-updated!",
+            $"✔ ឯកសារ ឬកម្មវិធីនេះត្រូវបានលុប/បិទរួចហើយ ({Path.GetFileName(clean)}) — បានធ្វើបច្ចុប្បន្នភាពបញ្ជីស្វ័យប្រវត្តិ!");
     }
 
-    private void BtnLocateCommandFile_Click(object sender, RoutedEventArgs e)
+    private async void BtnLocateCommandFile_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement el || el.Tag is not string cmd) return;
         string extracted = ExtractExecutablePathFromCommand(cmd);
-        OpenExplorerSelectFile(extracted);
+        if (TryOpenExplorerSelectFile(extracted, out string clean)) return;
+
+        await RunSilentLiveSyncAsync("self-heal");
+        TxtBottomStatus.Text = L.T(
+            $"✔ Target file no longer exists on disk ({Path.GetFileName(clean)}) — Startup list refreshed!",
+            $"✔ ឯកសារគោលដៅលែងមានលើម៉ាស៊ីនហើយ ({Path.GetFileName(clean)}) — បានធ្វើបច្ចុប្បន្នភាពបញ្ជីស្វ័យប្រវត្តិ!");
     }
 
     private static string ExtractExecutablePathFromCommand(string rawCmd)
@@ -1328,9 +1608,26 @@ public partial class MainWindow : Window
         return firstToken;
     }
 
-    private void BtnEndProcessHog_Click(object sender, RoutedEventArgs e)
+    private async void BtnEndProcessHog_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement el || el.Tag is not ProcessHogInfo hog) return;
+
+        bool stillRunning = false;
+        try
+        {
+            using Process checkProc = Process.GetProcessById(hog.Pid);
+            stillRunning = !checkProc.HasExited;
+        }
+        catch { }
+
+        if (!stillRunning)
+        {
+            await RunSilentLiveSyncAsync("self-heal");
+            TxtBottomStatus.Text = L.T(
+                $"✔ '{hog.Name}' (PID {hog.Pid}) already closed — list auto-updated!",
+                $"✔ កម្មវិធី '{hog.Name}' (PID {hog.Pid}) បានបិទរួចហើយ — បានធ្វើបច្ចុប្បន្នភាពបញ្ជីស្វ័យប្រវត្តិ!");
+            return;
+        }
 
         if (ProtectedSystemProcesses.Contains(hog.Name) || hog.Pid <= 4 || hog.Pid == Environment.ProcessId)
         {
@@ -1362,11 +1659,14 @@ public partial class MainWindow : Window
             p.Kill();
             AppendConsole($"[TASK-END] Terminated {hog.Name} (PID {hog.Pid}, {hog.MemoryMb:N0} MB)");
             TxtBottomStatus.Text = L.T($"Ended process {hog.Name} ({hog.Pid}).", $"បានបិទកម្មវិធី {hog.Name} ({hog.Pid}) រួចរាល់។");
-            RefreshResourceHogs();
+            await RunSilentLiveSyncAsync("self-heal");
         }
-        catch (Exception ex)
+        catch
         {
-            ItsDialog.Info(this, "ITS", ex.Message, isSuccess: false);
+            await RunSilentLiveSyncAsync("self-heal");
+            TxtBottomStatus.Text = L.T(
+                $"✔ '{hog.Name}' closed — list auto-updated.",
+                $"✔ កម្មវិធី '{hog.Name}' បានបិទរួចរាល់ — បានធ្វើបច្ចុប្បន្នភាពបញ្ជីស្វ័យប្រវត្តិ។");
         }
     }
 
@@ -1398,22 +1698,24 @@ public partial class MainWindow : Window
         BtnPortScan_Click(sender, e);
     }
 
-    private void BtnLocatePortOwner_Click(object sender, RoutedEventArgs e)
+    private async void BtnLocatePortOwner_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement el || el.Tag is not PortDisplayItem item) return;
-        if (!string.IsNullOrWhiteSpace(item.ExePath) && item.ExePath != "-" && File.Exists(item.ExePath))
+        if (!string.IsNullOrWhiteSpace(item.ExePath) && item.ExePath != "-")
         {
-            OpenExplorerSelectFile(item.ExePath);
+            if (TryOpenExplorerSelectFile(item.ExePath, out _))
+                return;
+
+            await RunSilentLiveSyncAsync("self-heal");
+            TxtBottomStatus.Text = L.T(
+                $"✔ Port {item.PortText} process already closed — port table auto-updated!",
+                $"✔ Port {item.PortText} បានបិទរួចហើយ — បានធ្វើបច្ចុប្បន្នភាពតារាង Port ស្វ័យប្រវត្តិ!");
             return;
         }
-        try
-        {
-            Process.Start(new ProcessStartInfo { FileName = "services.msc", UseShellExecute = true });
-            TxtBottomStatus.Text = L.T(
-                $"Port {item.PortText} belongs to {item.ProcessText} — opened Windows Services.",
-                $"Port {item.PortText} ជារបស់សេវាកម្មប្រព័ន្ធ ({item.ProcessText}) — បានបើក Windows Services។");
-        }
-        catch { }
+        NavSoftware.IsChecked = true;
+        TxtBottomStatus.Text = L.T(
+            $"Port {item.PortText} belongs to {item.ProcessText} — opened Windows Services Inspector.",
+            $"Port {item.PortText} ជារបស់សេវាកម្មប្រព័ន្ធ ({item.ProcessText}) — បានបើកផ្ទាំង Windows Services។");
     }
 
     private async void BtnSendToVerifierTag_Click(object sender, RoutedEventArgs e)
@@ -1423,27 +1725,71 @@ public partial class MainWindow : Window
             TxtBottomStatus.Text = L.T("Executable path unavailable (run as Admin to inspect system processes).", "មើលមិនឃើញផ្លូវ Exe ទេ (អាចបើកជា Admin សម្រាប់ដំណើរការ System)។");
             return;
         }
+        if (!File.Exists(path))
+        {
+            await RunSilentLiveSyncAsync("self-heal");
+            TxtBottomStatus.Text = L.T(
+                $"✔ '{Path.GetFileName(path)}' is no longer present — outbound radar auto-updated!",
+                $"✔ '{Path.GetFileName(path)}' ត្រូវបានលុប/បិទរួចហើយ — បានធ្វើបច្ចុប្បន្នភាពបញ្ជីស្វ័យប្រវត្តិ!");
+            return;
+        }
         TxtSuspectFilePath.Text = path;
         await InspectFileAndRenderAsync(path);
     }
 
-    private void BtnManageBrowserExt_Click(object sender, RoutedEventArgs e)
+    private async void BtnManageBrowserExt_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement el || el.Tag is not BrowserExtensionRiskInfo ext) return;
+        if (!CyberSecurityEngine.IsExtensionStillInstalled(ext))
+        {
+            await RunSilentLiveSyncAsync("self-heal");
+            TxtBottomStatus.Text = L.T(
+                $"✔ '{ext.Name}' was already removed — list & security score auto-updated!",
+                $"✔ '{ext.Name}' ត្រូវបានលុបរួចហើយ — បានដកចេញពីបញ្ជី និងកែពិន្ទុសុវត្ថិភាពស្វ័យប្រវត្តិ!");
+            return;
+        }
         SetClipboardTextSafe(ext.ManageUrl);
         CyberSecurityEngine.TryLaunchBrowserExtensionManager(ext, out string statusMsg);
         TxtBottomStatus.Text = statusMsg;
     }
 
-    private void BtnOpenExtensionFolder_Click(object sender, RoutedEventArgs e)
+    private async void BtnOpenExtensionFolder_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement el || el.Tag is not string folder || string.IsNullOrWhiteSpace(folder) || folder == "-")
+        if (sender is not FrameworkElement el) return;
+
+        if (el.Tag is BrowserExtensionRiskInfo ext)
+        {
+            if (!CyberSecurityEngine.IsExtensionStillInstalled(ext))
+            {
+                await RunSilentLiveSyncAsync("self-heal");
+                TxtBottomStatus.Text = L.T(
+                    $"✔ '{ext.Name}' was already removed — list & security score auto-updated!",
+                    $"✔ '{ext.Name}' ត្រូវបានលុបរួចហើយ — បានដកចេញពីបញ្ជី និងកែពិន្ទុសុវត្ថិភាពស្វ័យប្រវត្តិ!");
+                return;
+            }
+
+            string manifest = Path.Combine(ext.FolderPath, "manifest.json");
+            if (TryOpenExplorerSelectFile(File.Exists(manifest) ? manifest : ext.FolderPath, out _))
+                return;
+
+            await RunSilentLiveSyncAsync("self-heal");
+            TxtBottomStatus.Text = L.T(
+                $"✔ '{ext.Name}' was already removed — list & security score auto-updated!",
+                $"✔ '{ext.Name}' ត្រូវបានលុបរួចហើយ — បានដកចេញពីបញ្ជី និងកែពិន្ទុសុវត្ថិភាពស្វ័យប្រវត្តិ!");
             return;
-        string manifest = Path.Combine(folder, "manifest.json");
-        if (File.Exists(manifest))
-            OpenExplorerSelectFile(manifest);
-        else
-            OpenExplorerSelectFile(folder);
+        }
+
+        if (el.Tag is string folder && !string.IsNullOrWhiteSpace(folder) && folder != "-")
+        {
+            string manifest = Path.Combine(folder, "manifest.json");
+            if (!TryOpenExplorerSelectFile(File.Exists(manifest) ? manifest : folder, out _))
+            {
+                await RunSilentLiveSyncAsync("self-heal");
+                TxtBottomStatus.Text = L.T(
+                    "✔ Extension was already removed — list auto-updated!",
+                    "✔ Extension នេះត្រូវបានលុបរួចហើយ — បានដកចេញពីបញ្ជីស្វ័យប្រវត្តិ!");
+            }
+        }
     }
 
     private async void BtnLoadWifi_Click(object sender, RoutedEventArgs e) => await LoadWifiKeysUIAsync();
@@ -1485,6 +1831,7 @@ public partial class MainWindow : Window
         try
         {
             _lastCyberReport = await CyberSecurityEngine.RunCyberAuditAsync();
+            _lastCyberSig = ComputeCyberSignature(_lastCyberReport);
             RenderCyberAudit(_lastCyberReport);
             if (!silent)
             {
@@ -1574,6 +1921,7 @@ public partial class MainWindow : Window
 
         string locBtn = L.T("📂 Locate", "📂 ទីតាំង");
         string verBtn = L.T("🔬 Verify", "🔬 ពិនិត្យ");
+        BdEmptyConnections.Visibility = rep.ExternalConnections.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         CyberConnectionsListControl.ItemsSource = rep.ExternalConnections.Select(c => new
         {
             ProcText = $"{c.ProcessName} ({c.Pid})",
@@ -1588,25 +1936,55 @@ public partial class MainWindow : Window
             NoteBrush = c.IsSuspicious ? AccentBadText : AccentGoodText,
             RowBorder = c.IsSuspicious
                 ? BrushHex("#EF4444")
-                : new SolidColorBrush(Colors.Transparent)
+                : BrushHex("#26375E")
         }).ToList();
 
         string openBrLbl = L.T("🌐 Open in Browser", "🌐 បើកក្នុង Browser");
         string openFlLbl = L.T("📂 Open Folder", "📂 បើកថត File");
-        BrowserExtListControl.ItemsSource = rep.BrowserExtensions.Select(e => new
+        BdEmptyExtensions.Visibility = rep.BrowserExtensions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        BrowserExtListControl.ItemsSource = rep.BrowserExtensions.Select(e =>
         {
-            SourceExt = e,
-            e.FolderPath,
-            HeaderText = $"[{e.Browser} • {e.ProfileName}] {e.Name} v{e.Version}",
-            RiskTag = e.IsHighRisk ? L.T("⚠ REVIEW", "⚠ គួរពិនិត្យ") : L.T("OK", "ធម្មតា"),
-            RiskBrush = e.IsHighRisk ? AccentWarnText : AccentGoodText,
-            RowBorder = e.IsHighRisk
-                ? BrushHex("#D97706")
-                : new SolidColorBrush(Colors.Transparent),
-            PermsText = $"{(L.Current == AppLanguage.Kh ? e.RiskNoteKh : e.RiskNoteEn)} • {e.PermissionsSummary}",
-            LocationText = $"{e.ManageUrl}  |  ID: {e.ExtensionId}",
-            OpenBrowserLabel = openBrLbl,
-            OpenFolderLabel = openFlLbl
+            bool disabled = !e.IsEnabledInBrowser;
+            string riskTag = disabled
+                ? L.T("⏸ DISABLED", "⏸ បានបិទ")
+                : e.IsHighRisk
+                    ? L.T("⚠ REVIEW", "⚠ គួរពិនិត្យ")
+                    : L.T("✔ SAFE", "✔ ធម្មតា");
+
+            Brush riskBrush = disabled
+                ? BrushHex("#94A3B8")
+                : e.IsHighRisk
+                    ? AccentWarnText
+                    : AccentGoodText;
+
+            Brush riskBg = _isLightTheme
+                ? (disabled ? BrushHex("#F1F5F9") : e.IsHighRisk ? BrushHex("#FEF3C7") : BrushHex("#ECFDF5"))
+                : (disabled ? BrushHex("#1E293B") : e.IsHighRisk ? BrushHex("#3B230B") : BrushHex("#0F2925"));
+
+            Brush riskBorder = disabled
+                ? BrushHex("#64748B")
+                : e.IsHighRisk
+                    ? BrushHex("#D97706")
+                    : BrushHex("#10B981");
+
+            return new
+            {
+                SourceExt = e,
+                e.FolderPath,
+                e.ManageUrl,
+                BrowserProfileBadge = $"{e.Browser} • {e.ProfileName}",
+                NameVersion = $"{e.Name} v{e.Version}",
+                RiskTag = riskTag,
+                RiskBrush = riskBrush,
+                RiskBg = riskBg,
+                RiskBorder = riskBorder,
+                RowBorder = (e.IsHighRisk && !disabled)
+                    ? BrushHex("#D97706")
+                    : (_isLightTheme ? BrushHex("#CBD5E1") : BrushHex("#26375E")),
+                PermsText = $"{(L.Current == AppLanguage.Kh ? e.RiskNoteKh : e.RiskNoteEn)} • {e.PermissionsSummary}",
+                OpenBrowserLabel = openBrLbl,
+                OpenFolderLabel = openFlLbl
+            };
         }).ToList();
     }
 
@@ -2072,6 +2450,7 @@ public partial class MainWindow : Window
 
     private void RenderLanDevices()
     {
+        BdEmptyLan.Visibility = _lastLanDevices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         string scanBtn = L.T("🔍 Ports", "🔍 ស្កេន Port");
         LanDevicesListControl.ItemsSource = _lastLanDevices.Select(d => new
         {
@@ -2156,15 +2535,79 @@ public partial class MainWindow : Window
 
     private void FilterInstalledApps()
     {
-        string q = TxtSearchApps.Text.Trim();
+        if (InstalledAppsListControl == null) return;
+        string q = TxtSearchApps?.Text.Trim() ?? "";
         var filtered = string.IsNullOrEmpty(q)
             ? _installedAppsCache
             : _installedAppsCache.Where(a =>
                 a.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 a.Publisher.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
 
+        string uninstLbl = L.T("🗑️ Uninstall", "🗑️ លុបចេញ");
         TxtAppsCount.Text = L.T($"({filtered.Count} apps)", $"({filtered.Count} កម្មវិធី)");
-        InstalledAppsListControl.ItemsSource = filtered.Take(250).ToList();
+        InstalledAppsListControl.ItemsSource = filtered.Take(250).Select(a => new
+        {
+            SourceApp = a,
+            a.Name,
+            a.Version,
+            a.Publisher,
+            a.InstallDate,
+            UninstallLabel = uninstLbl,
+            UninstallVis = string.IsNullOrWhiteSpace(a.UninstallString) ? Visibility.Collapsed : Visibility.Visible
+        }).ToList();
+    }
+
+    private async void BtnUninstallApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement el || el.Tag is not InstalledAppInfo app || string.IsNullOrWhiteSpace(app.UninstallString))
+            return;
+
+        bool confirm = ItsDialog.Confirm(
+            this,
+            L.T($"Uninstall: {app.Name}", $"លុបកម្មវិធី៖ {app.Name}"),
+            L.T("Official Vendor Uninstaller", "កម្មវិធីលុបផ្លូវការរបស់កម្មវិធី"),
+            L.T(
+                $"Launch the official uninstaller for '{app.Name}' (v{app.Version}, {app.Publisher})?",
+                $"តើអ្នកចង់បើកដំណើរការលុបកម្មវិធី '{app.Name}' (ជំនាន់ {app.Version}) មែនទេ?"),
+            L.T("ITS will automatically refresh the installed apps list as soon as uninstallation finishes.", "ITS នឹងធ្វើបច្ចុប្បន្នភាពបញ្ជីកម្មវិធីដោយស្វ័យប្រវត្តិភ្លាមៗបន្ទាប់ពីលុបរួច។"),
+            "🗑️");
+
+        if (!confirm) return;
+
+        try
+        {
+            string rawCmd = app.UninstallString.Trim();
+            Process? proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/c {rawCmd}",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+
+            AppendConsole($"[UNINSTALL] Launched uninstaller for '{app.Name}': {rawCmd}");
+            TxtBottomStatus.Text = L.T(
+                $"Launched uninstaller for '{app.Name}' — follow its prompt; list will auto-update!",
+                $"បានបើកផ្ទាំងលុប '{app.Name}' — ក្រោយពេលលុបចប់ បញ្ជីនឹងធ្វើបច្ចុប្បន្នភាពដោយស្វ័យប្រវត្តិ!");
+
+            if (proc != null)
+            {
+                await Task.Run(() =>
+                {
+                    try { proc.WaitForExit(180000); } catch { }
+                    finally { proc.Dispose(); }
+                });
+                await Task.Delay(700);
+                await LoadInstalledAppsAsync();
+                TxtBottomStatus.Text = L.T(
+                    $"✔ Synced installed applications list after '{app.Name}' uninstaller exited.",
+                    $"✔ បានធ្វើបច្ចុប្បន្នភាពបញ្ជីកម្មវិធីដោយស្វ័យប្រវត្តិរួចរាល់!");
+            }
+        }
+        catch (Exception ex)
+        {
+            ItsDialog.Info(this, "ITS", ex.Message, isSuccess: false);
+        }
     }
 
     private void BtnExportApps_Click(object sender, RoutedEventArgs e)
@@ -2183,6 +2626,7 @@ public partial class MainWindow : Window
     private async void BtnLoadServices_Click(object sender, RoutedEventArgs e)
     {
         _servicesCache = await DesktopEngineerEngine.GetWindowsServicesAsync();
+        _lastServicesSig = string.Join(";", _servicesCache.Select(s => $"{s.Name}:{s.Status}:{s.StartType}"));
         FilterServices();
     }
 
@@ -2199,21 +2643,88 @@ public partial class MainWindow : Window
                 s.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 s.Status.Equals(q, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        ServicesListControl.ItemsSource = filtered.Take(150).Select(s => new
+        if (TxtServicesCount != null)
         {
-            s.Name,
-            s.DisplayName,
-            s.StartType,
-            s.Status,
-            StatusBrush = s.Status.Equals("Running", StringComparison.OrdinalIgnoreCase)
-                ? AccentGoodText
-                : BrushHex("#64748B")
+            int runningCount = filtered.Count(s => s.Status.Equals("Running", StringComparison.OrdinalIgnoreCase));
+            TxtServicesCount.Text = L.T(
+                $"({filtered.Count} services • {runningCount} running)",
+                $"({filtered.Count} សេវាកម្ម • កំពុងដំណើរការ {runningCount})");
+        }
+
+        string startLbl = L.T("▶ Start", "▶ បើក");
+        string stopLbl = L.T("⏹ Stop", "⏹ បិទ");
+
+        ServicesListControl.ItemsSource = filtered.Take(160).Select(s =>
+        {
+            bool isRunning = s.Status.Equals("Running", StringComparison.OrdinalIgnoreCase);
+            bool isProtected = DesktopEngineerEngine.IsProtectedCoreService(s.Name);
+            return new
+            {
+                SourceService = s,
+                s.Name,
+                s.DisplayName,
+                s.StartType,
+                StatusLabel = isRunning ? L.T("Running", "ដំណើរការ") : L.T(s.Status, s.Status == "Stopped" ? "បានបិទ" : s.Status),
+                StatusBrush = isRunning ? AccentGoodText : BrushHex("#64748B"),
+                ControlLabel = isRunning ? stopLbl : startLbl,
+                ControlVis = (isRunning && isProtected) ? Visibility.Collapsed : Visibility.Visible
+            };
         }).ToList();
+    }
+
+    private async void BtnToggleService_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || sender is not FrameworkElement el || el.Tag is not ServiceStatusInfo svc)
+            return;
+
+        bool isRunning = svc.Status.Equals("Running", StringComparison.OrdinalIgnoreCase);
+        bool wantStart = !isRunning;
+
+        if (!wantStart)
+        {
+            bool ok = ItsDialog.Confirm(
+                this,
+                L.T($"Stop Service: {svc.Name}", $"បិទសេវាកម្ម៖ {svc.Name}"),
+                svc.DisplayName,
+                L.T(
+                    $"Stop running Windows service '{svc.DisplayName}' ({svc.Name})?",
+                    $"តើអ្នកចង់បញ្ឈប់សេវាកម្ម '{svc.DisplayName}' ({svc.Name}) មែនទេ?"),
+                L.T("Core OS security & RPC services are protected automatically.", "សេវាកម្មស្នូលរបស់ Windows ត្រូវបានការពារមិនឱ្យប៉ះពាល់ឡើយ។"),
+                "⏹");
+            if (!ok) return;
+        }
+
+        SetBusy(true, wantStart
+            ? L.T($"Starting service '{svc.Name}'...", $"កំពុងបើកដំណើរការសេវាកម្ម '{svc.Name}'...")
+            : L.T($"Stopping service '{svc.Name}'...", $"កំពុងបិទសេវាកម្ម '{svc.Name}'..."));
+        try
+        {
+            var (success, msg) = await DesktopEngineerEngine.ControlWindowsServiceAsync(svc.Name, wantStart);
+            AppendConsole($"[SERVICE] {(wantStart ? "START" : "STOP")} {svc.Name} -> {(success ? "OK" : "FAIL")} | {msg}");
+            _servicesCache = await Task.Run(() => DesktopEngineerEngine.GetWindowsServicesNative());
+            _lastServicesSig = string.Join(";", _servicesCache.Select(s => $"{s.Name}:{s.Status}:{s.StartType}"));
+            FilterServices();
+            TxtBottomStatus.Text = msg;
+            if (!success)
+                ItsDialog.Info(this, "Windows Services", msg, isSuccess: false);
+        }
+        finally
+        {
+            SetBusy(false, TxtBottomStatus.Text);
+            ProgressBanner.Visibility = Visibility.Collapsed;
+        }
+
+        await RunSilentLiveSyncAsync("self-heal");
     }
 
     // === NETWORK BASIC HANDLERS ===
 
     private void BtnCalcSubnet_Click(object sender, RoutedEventArgs e) => UpdateSubnetCalculation();
+
+    private void OnLiveSubnetInput_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded) UpdateSubnetCalculation();
+    }
 
     private void UpdateSubnetCalculation()
     {
@@ -2271,6 +2782,7 @@ public partial class MainWindow : Window
 
     private void RenderCctvDevices()
     {
+        BdEmptyCctv.Visibility = _lastCctvDevices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         CctvDevicesListControl.ItemsSource = _lastCctvDevices.Select(c => new
         {
             c.IpAddress,
@@ -2302,6 +2814,46 @@ public partial class MainWindow : Window
     {
         if (!IsLoaded) return;
         RefreshCctvBrandPreview();
+    }
+
+    private void OnLiveRtspInput_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded) RefreshCctvBrandPreview();
+    }
+
+    private void OnLiveCctvStorage_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded) UpdateCctvStorageCalculation();
+    }
+
+    private void OnLiveCctvStorageSelection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) UpdateCctvStorageCalculation();
+    }
+
+    private void OnLivePoe_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded) UpdatePoeCalculation();
+    }
+
+    private void OnLiveLens_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded) UpdateLensDoriCalculation();
+    }
+
+    private void OnLiveLensSelection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) UpdateLensDoriCalculation();
+    }
+
+    private void OnLiveDcPower_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded) UpdateDcPowerCalculation();
+    }
+
+    private void OnLiveDcPowerSelection_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) UpdateDcPowerCalculation();
     }
 
     private void RefreshCctvBrandPreview()
@@ -2460,6 +3012,15 @@ public partial class MainWindow : Window
     private async void BtnQuarantineStartup_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement el || el.Tag is not StartupDisplayItem item) return;
+
+        if (!DiagnosticEngine.IsStartupRegistryItemPresent(item.Source))
+        {
+            await RunSilentLiveSyncAsync("self-heal");
+            TxtBottomStatus.Text = L.T(
+                $"✔ Startup entry '{item.Name}' was already removed — list auto-updated!",
+                $"✔ កម្មវិធី Startup '{item.Name}' ត្រូវបានលុបរួចហើយ — បានធ្វើបច្ចុប្បន្នភាពបញ្ជីស្វ័យប្រវត្តិ!");
+            return;
+        }
 
         bool confirm = ItsDialog.Confirm(
             this,

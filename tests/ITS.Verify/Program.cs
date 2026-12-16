@@ -174,7 +174,50 @@ finally
     try { File.Delete(fakePhishFile); } catch { }
 }
 
-// 11. Ticket summary check
+// 11. Live Reactive v5.1 Self-Healing & Native Win32 Sync Engine checks
+var swSvc = System.Diagnostics.Stopwatch.StartNew();
+var nativeSvcs = DesktopEngineerEngine.GetWindowsServicesNative();
+swSvc.Stop();
+Assert(nativeSvcs.Count > 30 && nativeSvcs.Any(s => s.Name.Equals("RpcSs", StringComparison.OrdinalIgnoreCase)),
+    $"Native Win32 SCM service enumeration loaded {nativeSvcs.Count} services in {swSvc.ElapsedMilliseconds}ms");
+Assert(DesktopEngineerEngine.IsProtectedCoreService("RpcSs") && !DesktopEngineerEngine.IsProtectedCoreService("Spooler"),
+    "Service controller protects critical core OS services (RpcSs) while allowing non-core services (Spooler)");
+Assert(apps.Any(a => !string.IsNullOrWhiteSpace(a.UninstallString)),
+    "Installed software inventory captures UninstallString for 1-click uninstallation");
+
+var swFastCyber = System.Diagnostics.Stopwatch.StartNew();
+var fastCyber = CyberSecurityEngine.RefreshLiveCyberStateFast(cyber);
+swFastCyber.Stop();
+Assert(fastCyber.CyberScore is >= 10 and <= 100 && fastCyber.Checks.Count >= 3,
+    $"Fast pure-C# live cyber sync completed in {swFastCyber.ElapsedMilliseconds}ms (Score={fastCyber.CyberScore}/100, Ext={fastCyber.BrowserExtensions.Count})");
+Assert(CyberSecurityEngine.GetWatchableDirectories().Count >= 1,
+    $"Live FileSystemWatcher directory targets discovered: {CyberSecurityEngine.GetWatchableDirectories().Count}");
+
+string dummyExtDir = Path.Combine(Path.GetTempPath(), $"ITS_ExtTest_{Guid.NewGuid():N}", "1.0.0");
+Directory.CreateDirectory(dummyExtDir);
+string dummyManifest = Path.Combine(dummyExtDir, "manifest.json");
+await File.WriteAllTextAsync(dummyManifest, "{\"name\":\"Dummy\",\"version\":\"1.0.0\"}");
+var dummyExtInfo = new BrowserExtensionRiskInfo
+{
+    Browser = "Brave",
+    ProfileName = "Default",
+    ProfilePath = "-",
+    ExtensionId = "dummyext",
+    Name = "Dummy",
+    Version = "1.0.0",
+    FolderPath = dummyExtDir
+};
+Assert(CyberSecurityEngine.IsExtensionStillInstalled(dummyExtInfo), "IsExtensionStillInstalled detects active extension folder");
+Directory.Delete(Path.GetDirectoryName(dummyExtDir)!, recursive: true);
+Assert(!CyberSecurityEngine.IsExtensionStillInstalled(dummyExtInfo), "Self-healing IsExtensionStillInstalled immediately detects deleted extension folder");
+
+var swDelta = System.Diagnostics.Stopwatch.StartNew();
+var (deltaIssues, _) = DiagnosticEngine.RefreshLiveDiagnosticDelta(snap, issues, measureTemp: false);
+swDelta.Stop();
+Assert(deltaIssues.Count >= 1 && deltaIssues.All(i => !string.IsNullOrWhiteSpace(i.FixActionId)) && snap.HealthScore is >= 10 and <= 100,
+    $"Fast pure-C# diagnostic delta refresh completed in {swDelta.ElapsedMilliseconds}ms ({deltaIssues.Count} finding(s), Score={snap.HealthScore}/100)");
+
+// 12. Ticket summary check
 string summary = ReportExporter.BuildPlainTextTicketSummary(snap, issues);
 Assert(summary.Contains(snap.SerialNumber) && summary.Contains("BSOD / Dump"), "Ticket summary includes Serial & BSOD fields");
 

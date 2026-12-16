@@ -192,6 +192,7 @@ public sealed class InstalledAppInfo
     public string Publisher { get; init; } = "-";
     public string InstallDate { get; init; } = "-";
     public string Source { get; init; } = "Machine";
+    public string UninstallString { get; init; } = "";
 }
 
 public sealed class ServiceStatusInfo
@@ -357,8 +358,10 @@ public sealed class BrowserExtensionRiskInfo
     public required string Name { get; init; }
     public string Version { get; init; } = "-";
     public string FolderPath { get; init; } = "-";
+    public string ProfilePath { get; init; } = "-";
     public string ManageUrl { get; init; } = "-";
     public string PermissionsSummary { get; init; } = "-";
+    public bool IsEnabledInBrowser { get; init; } = true;
     public bool IsHighRisk { get; init; }
     public string RiskNoteEn { get; init; } = "";
     public string RiskNoteKh { get; init; } = "";
@@ -385,6 +388,10 @@ public sealed class CyberAuditReport
     public List<CyberPostureCheck> Checks { get; set; } = [];
     public List<ExternalConnectionInfo> ExternalConnections { get; set; } = [];
     public List<BrowserExtensionRiskInfo> BrowserExtensions { get; set; } = [];
+    public bool CachedRealTimeOn { get; set; } = true;
+    public bool CachedPuaOn { get; set; }
+    public bool CachedRemoteRegRunning { get; set; }
+    public List<string> CachedSuspiciousTasks { get; set; } = [];
     public DateTime CapturedAt { get; set; } = DateTime.Now;
 }
 

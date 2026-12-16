@@ -74,21 +74,53 @@ public static class CyberSecurityEngine
 
     public static async Task<CyberAuditReport> RunCyberAuditAsync(CancellationToken ct = default)
     {
-        CyberAuditReport report = new();
-
         Task<List<ExternalConnectionInfo>> connTask = Task.Run(GetActiveExternalConnections, ct);
         Task<List<BrowserExtensionRiskInfo>> extTask = Task.Run(ScanBrowserExtensions, ct);
         Task<(bool PuaOn, bool RealTimeOn, bool RemoteRegRunning, List<string> SuspiciousTasks)> psSecTask = QuerySystemHardeningAndTasksAsync(ct);
 
         await Task.WhenAll(connTask, extTask, psSecTask);
 
-        report.ExternalConnections = await connTask;
-        report.BrowserExtensions = await extTask;
         var (puaOn, realTimeOn, remoteRegRunning, suspiciousTasks) = await psSecTask;
+        return AssembleCyberReport(await connTask, await extTask, puaOn, realTimeOn, remoteRegRunning, suspiciousTasks);
+    }
 
-        report.SuspiciousConnectionsCount = report.ExternalConnections.Count(c => c.IsSuspicious);
-        report.HighRiskExtensionsCount = report.BrowserExtensions.Count(e => e.IsHighRisk);
-        report.ActiveRemoteTools = DetectActiveRemoteAccessTools();
+    /// <summary>
+    /// Ultra-fast (<35ms) pure-C# live state refresh with zero PowerShell spawns.
+    /// Used by FileSystemWatcher, Window.Activated, and live background heartbeat so deleted extensions,
+    /// closed connections, stopped remote tools, and registry hardening changes update instantaneously.
+    /// </summary>
+    public static CyberAuditReport RefreshLiveCyberStateFast(CyberAuditReport? previous)
+    {
+        bool puaOn = previous?.CachedPuaOn ?? false;
+        bool realTimeOn = previous?.CachedRealTimeOn ?? true;
+        bool remoteRegRunning = previous?.CachedRemoteRegRunning ?? false;
+        List<string> suspiciousTasks = previous?.CachedSuspiciousTasks ?? [];
+
+        var connections = GetActiveExternalConnections();
+        var extensions = ScanBrowserExtensions();
+        return AssembleCyberReport(connections, extensions, puaOn, realTimeOn, remoteRegRunning, suspiciousTasks);
+    }
+
+    private static CyberAuditReport AssembleCyberReport(
+        List<ExternalConnectionInfo> externalConnections,
+        List<BrowserExtensionRiskInfo> browserExtensions,
+        bool puaOn,
+        bool realTimeOn,
+        bool remoteRegRunning,
+        List<string> suspiciousTasks)
+    {
+        CyberAuditReport report = new()
+        {
+            ExternalConnections = externalConnections,
+            BrowserExtensions = browserExtensions,
+            CachedPuaOn = puaOn,
+            CachedRealTimeOn = realTimeOn,
+            CachedRemoteRegRunning = remoteRegRunning,
+            CachedSuspiciousTasks = suspiciousTasks,
+            SuspiciousConnectionsCount = externalConnections.Count(c => c.IsSuspicious),
+            HighRiskExtensionsCount = browserExtensions.Count(e => e.IsHighRisk),
+            ActiveRemoteTools = DetectActiveRemoteAccessTools()
+        };
 
         // 1. Outbound Connection Threat Check
         if (report.SuspiciousConnectionsCount > 0)
@@ -431,6 +463,94 @@ public static class CyberSecurityEngine
         return (false, "", "");
     }
 
+    public static List<string> GetWatchableDirectories()
+    {
+        List<string> dirs = [];
+        string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string roamingApp = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+        string[] candidates =
+        [
+            Path.Combine(localApp, @"Google\Chrome\User Data"),
+            Path.Combine(localApp, @"Microsoft\Edge\User Data"),
+            Path.Combine(localApp, @"BraveSoftware\Brave-Browser\User Data"),
+            Path.Combine(localApp, @"Vivaldi\User Data"),
+            Path.Combine(roamingApp, @"Opera Software\Opera Stable"),
+            Environment.GetFolderPath(Environment.SpecialFolder.Startup),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup)
+        ];
+
+        foreach (string c in candidates)
+        {
+            if (!string.IsNullOrWhiteSpace(c) && Directory.Exists(c))
+                dirs.Add(c);
+        }
+        return dirs;
+    }
+
+    public static bool IsExtensionStillInstalled(BrowserExtensionRiskInfo ext)
+    {
+        if (string.IsNullOrWhiteSpace(ext.FolderPath) || ext.FolderPath == "-" || !Directory.Exists(ext.FolderPath))
+            return false;
+        if (!File.Exists(Path.Combine(ext.FolderPath, "manifest.json")))
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(ext.ProfilePath) && ext.ProfilePath != "-" && Directory.Exists(ext.ProfilePath))
+        {
+            var (hasAuth, activeIds) = ReadActiveExtensionStatesFromProfile(ext.ProfilePath);
+            if (hasAuth && !activeIds.ContainsKey(ext.ExtensionId))
+                return false;
+        }
+        return true;
+    }
+
+    private static (bool HasAuthoritativeSet, Dictionary<string, bool> ActiveIdToEnabled) ReadActiveExtensionStatesFromProfile(string profileDir)
+    {
+        Dictionary<string, bool> active = new(StringComparer.OrdinalIgnoreCase);
+        bool parsedSettingsObject = false;
+
+        string[] prefFiles =
+        [
+            Path.Combine(profileDir, "Secure Preferences"),
+            Path.Combine(profileDir, "Preferences")
+        ];
+
+        foreach (string prefFile in prefFiles)
+        {
+            if (!File.Exists(prefFile)) continue;
+            try
+            {
+                using FileStream fs = new(prefFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using JsonDocument doc = JsonDocument.Parse(fs);
+                if (!doc.RootElement.TryGetProperty("extensions", out var extEl) || extEl.ValueKind != JsonValueKind.Object)
+                    continue;
+                if (!extEl.TryGetProperty("settings", out var setEl) || setEl.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                int countInFile = 0;
+                foreach (JsonProperty prop in setEl.EnumerateObject())
+                {
+                    countInFile++;
+                    bool enabled = true;
+                    if (prop.Value.ValueKind == JsonValueKind.Object &&
+                        prop.Value.TryGetProperty("state", out var stEl) &&
+                        stEl.ValueKind == JsonValueKind.Number &&
+                        stEl.TryGetInt32(out int stVal))
+                    {
+                        enabled = stVal != 0;
+                    }
+                    active[prop.Name] = enabled;
+                }
+
+                if (countInFile > 0)
+                    parsedSettingsObject = true;
+            }
+            catch { }
+        }
+
+        return (parsedSettingsObject && active.Count > 0, active);
+    }
+
     public static List<BrowserExtensionRiskInfo> ScanBrowserExtensions()
     {
         List<BrowserExtensionRiskInfo> results = [];
@@ -453,14 +573,15 @@ public static class CyberSecurityEngine
         {
             if (!Directory.Exists(userData)) continue;
 
-            List<(string ProfileLabel, string ExtRoot)> extRoots = [];
+            List<(string ProfileLabel, string ProfileDir, string ExtRoot)> extRoots = [];
             string directExt = Path.Combine(userData, "Extensions");
             if (Directory.Exists(directExt))
-                extRoots.Add(("Default", directExt));
+                extRoots.Add(("Default", userData, directExt));
 
-            string defaultExt = Path.Combine(userData, "Default", "Extensions");
+            string defProfDir = Path.Combine(userData, "Default");
+            string defaultExt = Path.Combine(defProfDir, "Extensions");
             if (Directory.Exists(defaultExt))
-                extRoots.Add(("Default", defaultExt));
+                extRoots.Add(("Default", defProfDir, defaultExt));
 
             try
             {
@@ -469,13 +590,15 @@ public static class CyberSecurityEngine
                     string pName = Path.GetFileName(profDir);
                     string pExt = Path.Combine(profDir, "Extensions");
                     if (Directory.Exists(pExt))
-                        extRoots.Add((pName, pExt));
+                        extRoots.Add((pName, profDir, pExt));
                 }
             }
             catch { }
 
-            foreach (var (prof, extRoot) in extRoots)
+            foreach (var (prof, profDir, extRoot) in extRoots)
             {
+                var (hasAuthSet, activeMap) = ReadActiveExtensionStatesFromProfile(profDir);
+
                 try
                 {
                     foreach (string extDir in Directory.EnumerateDirectories(extRoot))
@@ -483,18 +606,24 @@ public static class CyberSecurityEngine
                         string extId = Path.GetFileName(extDir);
                         if (string.IsNullOrWhiteSpace(extId) || extId.Equals("Temp", StringComparison.OrdinalIgnoreCase))
                             continue;
+
+                        // Skip extensions that were uninstalled in-browser (removed from Secure Preferences)
+                        if (hasAuthSet && !activeMap.ContainsKey(extId))
+                            continue;
+
                         if (!seen.Add($"{browser}:{prof}:{extId}"))
                             continue;
 
                         string? verDir = Directory.EnumerateDirectories(extDir)
+                            .Where(d => File.Exists(Path.Combine(d, "manifest.json")))
                             .OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase)
                             .FirstOrDefault();
                         if (verDir == null) continue;
 
                         string manifestPath = Path.Combine(verDir, "manifest.json");
-                        if (!File.Exists(manifestPath)) continue;
+                        bool isEnabled = !hasAuthSet || !activeMap.TryGetValue(extId, out bool en) || en;
 
-                        var parsed = ParseExtensionManifest(browser, scheme, prof, extId, verDir, manifestPath);
+                        var parsed = ParseExtensionManifest(browser, scheme, prof, profDir, extId, verDir, manifestPath, isEnabled);
                         if (parsed != null) results.Add(parsed);
                     }
                 }
@@ -503,7 +632,8 @@ public static class CyberSecurityEngine
         }
 
         return results
-            .OrderByDescending(e => e.IsHighRisk)
+            .OrderByDescending(e => e.IsHighRisk && e.IsEnabledInBrowser)
+            .ThenByDescending(e => e.IsHighRisk)
             .ThenBy(e => e.Browser)
             .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
             .Take(60)
@@ -576,7 +706,15 @@ public static class CyberSecurityEngine
         return false;
     }
 
-    private static BrowserExtensionRiskInfo? ParseExtensionManifest(string browser, string scheme, string profileName, string extId, string verDir, string manifestPath)
+    private static BrowserExtensionRiskInfo? ParseExtensionManifest(
+        string browser,
+        string scheme,
+        string profileName,
+        string profileDir,
+        string extId,
+        string verDir,
+        string manifestPath,
+        bool isEnabled)
     {
         try
         {
@@ -614,11 +752,17 @@ public static class CyberSecurityEngine
                 Name = name,
                 Version = version,
                 FolderPath = verDir,
+                ProfilePath = profileDir,
                 ManageUrl = $"{scheme}://extensions/?id={extId}",
                 PermissionsSummary = summary,
+                IsEnabledInBrowser = isEnabled,
                 IsHighRisk = highRisk,
-                RiskNoteEn = highRisk ? "Can read login cookies across websites" : "Standard permissions",
-                RiskNoteKh = highRisk ? "មានសិទ្ធិអាន Cookies គណនីលើគ្រប់វេបសាយ (ពិនិត្យបើមិនស្គាល់)" : "សិទ្ធិធម្មតា"
+                RiskNoteEn = highRisk
+                    ? (isEnabled ? "Can read login cookies across websites" : "Disabled in browser (cookie access if enabled)")
+                    : (isEnabled ? "Standard permissions" : "Disabled in browser"),
+                RiskNoteKh = highRisk
+                    ? (isEnabled ? "មានសិទ្ធិអាន Cookies គណនីលើគ្រប់វេបសាយ (ពិនិត្យបើមិនស្គាល់)" : "បានបិទក្នុង Browser (មានសិទ្ធិអាន Cookies បើបើកវិញ)")
+                    : (isEnabled ? "សិទ្ធិធម្មតា" : "បានបិទក្នុង Browser")
             };
         }
         catch

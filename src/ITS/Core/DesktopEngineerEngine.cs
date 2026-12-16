@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -150,7 +151,8 @@ public static class DesktopEngineerEngine
                         Version = child.GetValue("DisplayVersion")?.ToString() ?? "-",
                         Publisher = child.GetValue("Publisher")?.ToString() ?? "-",
                         InstallDate = FormatInstallDate(child.GetValue("InstallDate")?.ToString()),
-                        Source = source
+                        Source = source,
+                        UninstallString = child.GetValue("UninstallString")?.ToString()?.Trim() ?? ""
                     });
                 }
                 catch { }
@@ -165,8 +167,160 @@ public static class DesktopEngineerEngine
         return $"{raw[..4]}-{raw[4..6]}-{raw[6..8]}";
     }
 
+    [DllImport("advapi32.dll", EntryPoint = "OpenSCManagerW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint OpenSCManagerW(string? machineName, string? databaseName, uint dwAccess);
+
+    [DllImport("advapi32.dll", EntryPoint = "EnumServicesStatusExW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumServicesStatusExW(
+        nint hSCManager,
+        int infoLevel,
+        uint dwServiceType,
+        uint dwServiceState,
+        nint lpServices,
+        uint cbBufSize,
+        out uint pcbBytesNeeded,
+        out uint lpServicesReturned,
+        ref uint lpResumeHandle,
+        string? pszGroupName);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseServiceHandle(nint hSCObject);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SERVICE_STATUS_PROCESS
+    {
+        public uint dwServiceType;
+        public uint dwCurrentState;
+        public uint dwControlsAccepted;
+        public uint dwWin32ExitCode;
+        public uint dwServiceSpecificExitCode;
+        public uint dwCheckPoint;
+        public uint dwWaitHint;
+        public uint dwProcessId;
+        public uint dwServiceFlags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ENUM_SERVICE_STATUS_PROCESSW
+    {
+        public nint lpServiceName;
+        public nint lpDisplayName;
+        public SERVICE_STATUS_PROCESS ServiceStatusProcess;
+    }
+
+    private static readonly HashSet<string> CriticalCoreWindowsServices = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "RpcSs", "RpcEptMapper", "DcomLaunch", "LSM", "SamSs", "PlugPlay",
+        "EventLog", "BFE", "mpssvc", "WinDefend", "WdNisSvc", "SecurityHealthService",
+        "ProfSvc", "CryptSvc", "gpsvc", "nsi", "Dhcp", "Dnscache"
+    };
+
+    public static bool IsProtectedCoreService(string serviceName) =>
+        CriticalCoreWindowsServices.Contains(serviceName);
+
+    public static List<ServiceStatusInfo> GetWindowsServicesNative(string? filter = null)
+    {
+        List<ServiceStatusInfo> list = [];
+        const uint ScManagerEnumerateService = 0x0004;
+        const uint ServiceWin32 = 0x00000030;
+        const uint ServiceStateAll = 0x00000003;
+
+        nint scm = OpenSCManagerW(null, null, ScManagerEnumerateService);
+        if (scm == nint.Zero) return list;
+
+        try
+        {
+            uint resume = 0;
+            _ = EnumServicesStatusExW(scm, 0, ServiceWin32, ServiceStateAll, nint.Zero, 0, out uint bytesNeeded, out _, ref resume, null);
+            if (bytesNeeded == 0) return list;
+
+            nint buf = Marshal.AllocHGlobal((int)bytesNeeded + 256);
+            try
+            {
+                resume = 0;
+                if (!EnumServicesStatusExW(scm, 0, ServiceWin32, ServiceStateAll, buf, bytesNeeded + 256, out _, out uint count, ref resume, null))
+                    return list;
+
+                using RegistryKey? servicesRoot = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services", writable: false);
+                int structSize = Marshal.SizeOf<ENUM_SERVICE_STATUS_PROCESSW>();
+                nint cur = buf;
+
+                for (int i = 0; i < count; i++)
+                {
+                    ENUM_SERVICE_STATUS_PROCESSW item = Marshal.PtrToStructure<ENUM_SERVICE_STATUS_PROCESSW>(cur);
+                    cur = nint.Add(cur, structSize);
+
+                    string name = Marshal.PtrToStringUni(item.lpServiceName) ?? "";
+                    if (string.IsNullOrWhiteSpace(name)) continue;
+                    string disp = Marshal.PtrToStringUni(item.lpDisplayName) ?? name;
+
+                    string status = item.ServiceStatusProcess.dwCurrentState switch
+                    {
+                        4 => "Running",
+                        1 => "Stopped",
+                        2 => "StartPending",
+                        3 => "StopPending",
+                        7 => "Paused",
+                        _ => "Other"
+                    };
+
+                    string startType = "Manual";
+                    try
+                    {
+                        using RegistryKey? sk = servicesRoot?.OpenSubKey(name, writable: false);
+                        if (sk?.GetValue("Start") is int stVal)
+                        {
+                            bool delayed = sk.GetValue("DelayedAutoStart") is int da && da == 1;
+                            startType = stVal switch
+                            {
+                                2 => delayed ? "Auto (Delayed)" : "Automatic",
+                                3 => "Manual",
+                                4 => "Disabled",
+                                0 or 1 => "Boot/System",
+                                _ => "Manual"
+                            };
+                        }
+                    }
+                    catch { }
+
+                    list.Add(new ServiceStatusInfo
+                    {
+                        Name = name,
+                        DisplayName = disp,
+                        Status = status,
+                        StartType = startType
+                    });
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
+        }
+        finally
+        {
+            CloseServiceHandle(scm);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            string q = filter.Trim();
+            list = list.Where(s =>
+                s.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                s.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                s.Status.Equals(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        return list.OrderBy(s => s.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     public static async Task<List<ServiceStatusInfo>> GetWindowsServicesAsync(string? filter = null, CancellationToken ct = default)
     {
+        List<ServiceStatusInfo> fast = await Task.Run(() => GetWindowsServicesNative(filter), ct);
+        if (fast.Count > 0) return fast;
+
         List<ServiceStatusInfo> list = [];
         const string ps = "Get-Service -ErrorAction SilentlyContinue | Select-Object Name, DisplayName, @{N='Status';E={$_.Status.ToString()}}, @{N='StartType';E={$_.StartType.ToString()}} | ConvertTo-Json -Compress";
         var (_, output) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 25000, ct);
@@ -207,6 +361,30 @@ public static class DesktopEngineerEngine
         }
 
         return list.OrderBy(s => s.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public static async Task<(bool Success, string Message)> ControlWindowsServiceAsync(string serviceName, bool startOrRestart, CancellationToken ct = default)
+    {
+        if (IsProtectedCoreService(serviceName) && !startOrRestart)
+        {
+            return (false, L.T(
+                $"'{serviceName}' is a critical core Windows security/RPC service and cannot be stopped.",
+                $"'{serviceName}' ជាសេវាកម្មស្នូលសំខាន់របស់ Windows ដែលត្រូវបានការពារមិនឱ្យបិទ។"));
+        }
+
+        string safeName = serviceName.Replace("'", "''");
+        string ps = startOrRestart
+            ? $"if ((Get-Service -Name '{safeName}').StartType -eq 'Disabled') {{ Set-Service -Name '{safeName}' -StartupType Manual -ErrorAction SilentlyContinue }}; Restart-Service -Name '{safeName}' -Force -ErrorAction Stop; (Get-Service -Name '{safeName}').Status"
+            : $"Stop-Service -Name '{safeName}' -Force -ErrorAction Stop; (Get-Service -Name '{safeName}').Status";
+
+        var (code, output, cancelled) = await CommandRunner.RunElevatedPowerShellAsync(ps, 25000, ct);
+        if (cancelled)
+            return (false, L.T("UAC permission prompt was cancelled.", "ការស្នើសិទ្ធិ Admin ត្រូវបានបោះបង់។"));
+
+        bool ok = code == 0;
+        return (ok, ok
+            ? L.T($"Service '{serviceName}' updated: {output.Trim()}", $"បានកែប្រែស្ថានភាពសេវាកម្ម '{serviceName}' ទៅជា៖ {output.Trim()}")
+            : L.T($"Could not change '{serviceName}': {output.Trim()}", $"មិនអាចប្តូរស្ថានភាព '{serviceName}' បានទេ៖ {output.Trim()}"));
     }
 
     public static List<ProcessHogInfo> GetTopResourceHogs(int topCount = 12)

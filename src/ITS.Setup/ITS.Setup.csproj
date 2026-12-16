@@ -9,10 +9,10 @@
     <AssemblyName>ITS_Setup</AssemblyName>
     <RootNamespace>ITS.Setup</RootNamespace>
     <ApplicationIcon>..\ITS\Assets\its.ico</ApplicationIcon>
-    <Product>ITS PRO v5.0 Setup Wizard</Product>
-    <Title>ITS PRO v5.0 Setup</Title>
-    <Description>Official Bilingual Setup Installer for ITS PRO v5.0 (2026-2027 Smart Cyber Defense, IT Support, Network &amp; CCTV Suite)</Description>
-    <Version>5.0.0</Version>
+    <Product>ITS PRO v5.1 Setup Wizard</Product>
+    <Title>ITS PRO v5.1 Setup</Title>
+    <Description>Official Bilingual Setup Installer for ITS PRO v5.1 (2026-2027 Live Reactive Cyber Defense, IT Support, Network &amp; CCTV Suite)</Description>
+    <Version>5.1.0</Version>
     <Company>KHI VISAL - ITS PRO</Company>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>

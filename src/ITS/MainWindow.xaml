@@ -1,13 +1,14 @@
 <Window x:Class="ITS.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ITS PRO v5.0 — 2026-2027 Smart Cyber Defense, IT Engineering, Network &amp; CCTV Suite"
+        Title="ITS PRO v5.1 — 2026-2027 Live Reactive Cyber Defense, IT Engineering, Network &amp; CCTV Suite"
         Icon="Assets/its.ico"
         FontFamily="{StaticResource AppFont}"
         TextOptions.TextFormattingMode="Ideal"
         TextOptions.TextRenderingMode="ClearType"
         Height="880" Width="1400" MinHeight="700" MinWidth="1120"
         WindowStartupLocation="CenterScreen"
+        Activated="Window_Activated"
         PreviewKeyDown="Window_PreviewKeyDown"
         PreviewMouseWheel="Window_PreviewMouseWheel"
         Background="{DynamicResource BgRootBrush}">
@@ -34,7 +35,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="ITS PRO" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                             <Border Background="{StaticResource CyberGradientBrush}" CornerRadius="5" Padding="6,1.5" Margin="7,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="v5.0 SMART" FontSize="9.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <TextBlock Text="v5.1 LIVE" FontSize="9.5" FontWeight="Bold" Foreground="#FFFFFF"/>
                             </Border>
                         </StackPanel>
                         <TextBlock x:Name="TxtBrandSub" Text="2026-2027 Smart IT &amp; Cyber Suite" FontSize="11.5" Foreground="{DynamicResource AccentCyanBrush}"/>
@@ -748,10 +749,13 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Printers Card (With Direct Open Queue Button!) -->
+                        <!-- Printers Card (With Direct Open Queue Button & Clean Empty State!) -->
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
                             <StackPanel>
                                 <TextBlock x:Name="LblPrintersTitle" Text="🖨️ Installed Printers &amp; Ports" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <Border x:Name="BdEmptyPrinters" Background="{DynamicResource BgElevatedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="12,9" Visibility="Collapsed">
+                                    <TextBlock x:Name="TxtEmptyPrinters" Text="No printers currently installed on this PC." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </Border>
                                 <ItemsControl x:Name="PrintersListControl">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -958,6 +962,9 @@
                                         <Button x:Name="BtnScanLan" Content="🔍 Scan LAN /24" Style="{StaticResource PrimaryButtonStyle}" Click="BtnScanLan_Click"/>
                                     </StackPanel>
                                 </Grid>
+                                <Border x:Name="BdEmptyLan" Background="{DynamicResource BgElevatedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10">
+                                    <TextBlock x:Name="TxtEmptyLan" Text="Click 'Scan LAN /24' to discover active PCs, Routers, Switches, Printers, and NAS devices on your network." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </Border>
                                 <ItemsControl x:Name="LanDevicesListControl">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -1126,7 +1133,7 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Installed Applications (Mouse-Selectable!) -->
+                        <!-- Installed Applications (Mouse-Selectable + 1-Click Uninstall & Auto-Sync!) -->
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
@@ -1142,6 +1149,23 @@
                                     </StackPanel>
                                 </Grid>
 
+                                <Border Background="{DynamicResource SectionHeaderBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="130"/>
+                                            <ColumnDefinition Width="210"/>
+                                            <ColumnDefinition Width="95"/>
+                                            <ColumnDefinition Width="96"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="ColAppName" Text="APPLICATION" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}"/>
+                                        <TextBlock x:Name="ColAppVer" Grid.Column="1" Text="VERSION" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}"/>
+                                        <TextBlock x:Name="ColAppPub" Grid.Column="2" Text="PUBLISHER" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}"/>
+                                        <TextBlock x:Name="ColAppDate" Grid.Column="3" Text="INSTALLED" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" HorizontalAlignment="Right"/>
+                                        <TextBlock x:Name="ColAppAct" Grid.Column="4" Text="ACTION" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </Border>
+
                                 <ItemsControl x:Name="InstalledAppsListControl">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -1149,14 +1173,18 @@
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="135"/>
-                                                        <ColumnDefinition Width="220"/>
-                                                        <ColumnDefinition Width="105"/>
+                                                        <ColumnDefinition Width="130"/>
+                                                        <ColumnDefinition Width="210"/>
+                                                        <ColumnDefinition Width="95"/>
+                                                        <ColumnDefinition Width="96"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBox Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap" Margin="0,0,8,0"/>
-                                                    <TextBox Grid.Column="1" Text="{Binding Version, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentCyanBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap"/>
-                                                    <TextBox Grid.Column="2" Text="{Binding Publisher, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap"/>
-                                                    <TextBlock Grid.Column="3" Text="{Binding InstallDate}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right"/>
+                                                    <TextBox Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding Version, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{DynamicResource AccentCyanBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                                                    <TextBox Grid.Column="2" Text="{Binding Publisher, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding InstallDate}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                    <Button Grid.Column="4" Content="{Binding UninstallLabel}" Visibility="{Binding UninstallVis}"
+                                                            Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                            Tag="{Binding SourceApp}" Click="BtnUninstallApp_Click"/>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -1165,33 +1193,58 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Windows Services Explorer (Mouse-Selectable + Quick Open services.msc!) -->
+                        <!-- Windows Services Explorer (Native Win32 Instant Load + 1-Click Start/Restart/Stop!) -->
                         <Border Style="{StaticResource CardStyle}">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
-                                    <TextBlock x:Name="LblServicesTitle" Text="⚙️ Windows Services Inspector" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="LblServicesTitle" Text="⚙️ Windows Services Inspector" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtServicesCount" Text="" FontSize="12" Foreground="{DynamicResource AccentCyanBrush}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                         <TextBox x:Name="TxtSearchServices" Width="190" Padding="8,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
                                                  BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0" TextChanged="TxtSearchServices_TextChanged"/>
-                                        <Button x:Name="BtnLoadServices" Content="Load Services" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,0" Click="BtnLoadServices_Click"/>
+                                        <Button x:Name="BtnLoadServices" Content="Refresh Services" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,0" Click="BtnLoadServices_Click"/>
                                         <Button Content="⚙️ services.msc" Style="{StaticResource SecondaryButtonStyle}" Tag="services.msc" Click="BtnLaunchTool_Click"/>
                                     </StackPanel>
                                 </Grid>
+
+                                <Border Background="{DynamicResource SectionHeaderBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,6">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="195"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="95"/>
+                                            <ColumnDefinition Width="92"/>
+                                            <ColumnDefinition Width="98"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="ColSvcName" Text="SERVICE ID" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}"/>
+                                        <TextBlock x:Name="ColSvcDisp" Grid.Column="1" Text="DISPLAY NAME" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}"/>
+                                        <TextBlock x:Name="ColSvcStart" Grid.Column="2" Text="STARTUP" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}"/>
+                                        <TextBlock x:Name="ColSvcStat" Grid.Column="3" Text="STATUS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" HorizontalAlignment="Right"/>
+                                        <TextBlock x:Name="ColSvcAct" Grid.Column="4" Text="CONTROL" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </Border>
+
                                 <ItemsControl x:Name="ServicesListControl">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource BgElevatedBrush}" CornerRadius="6" Padding="10,6" Margin="0,0,0,4">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="205"/>
+                                                        <ColumnDefinition Width="195"/>
                                                         <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="105"/>
-                                                        <ColumnDefinition Width="100"/>
+                                                        <ColumnDefinition Width="95"/>
+                                                        <ColumnDefinition Width="92"/>
+                                                        <ColumnDefinition Width="98"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBox Text="{Binding Name, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource AccentCyanBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap"/>
-                                                    <TextBox Grid.Column="1" Text="{Binding DisplayName, Mode=OneWay}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap" Margin="0,0,8,0"/>
-                                                    <TextBlock Grid.Column="2" Text="{Binding StartType}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                                    <TextBlock Grid.Column="3" Text="{Binding Status}" FontWeight="Bold" Foreground="{Binding StatusBrush}" HorizontalAlignment="Right"/>
+                                                    <TextBox Text="{Binding Name, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource AccentCyanBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                    <TextBox Grid.Column="1" Text="{Binding DisplayName, Mode=OneWay}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding StartType}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding StatusLabel}" FontWeight="Bold" Foreground="{Binding StatusBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                    <Button Grid.Column="4" Content="{Binding ControlLabel}" Visibility="{Binding ControlVis}"
+                                                            Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                            Tag="{Binding SourceService}" Click="BtnToggleService_Click"/>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -1214,7 +1267,8 @@
                                     <TextBlock x:Name="LblSubnetCalcTitle" Text="📊 IPv4 Subnet / CIDR Calculator" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" VerticalAlignment="Center"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                         <TextBox x:Name="TxtCidrInput" Text="192.168.1.10/24" Width="220" Padding="8,6" Background="{DynamicResource BgInputBrush}"
-                                                 Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0"/>
+                                                 Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0"
+                                                 TextChanged="OnLiveSubnetInput_Changed"/>
                                         <Button x:Name="BtnCalcSubnet" Content="Calculate" Style="{StaticResource PrimaryButtonStyle}" Click="BtnCalcSubnet_Click"/>
                                     </StackPanel>
                                 </Grid>
@@ -1498,6 +1552,10 @@
                                     </StackPanel>
                                 </Grid>
 
+                                <Border x:Name="BdEmptyCctv" Background="{DynamicResource BgElevatedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10">
+                                    <TextBlock x:Name="TxtEmptyCctv" Text="Click 'Scan Cameras /24' to discover IP Cameras &amp; NVRs (Hikvision, Dahua, Uniview, Reolink, ONVIF) on your LAN." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                </Border>
+
                                 <ItemsControl x:Name="CctvDevicesListControl">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -1531,8 +1589,8 @@
                             <StackPanel>
                                 <TextBlock x:Name="LblRtspTitle" Text="🎥 RTSP Stream Probe, Brand URL Generator &amp; Default IP / Reset Tool Reference" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
                                 <WrapPanel Margin="0,0,0,10">
-                                    <TextBox x:Name="TxtCctvIp" Text="192.168.1.64" Width="138" Padding="8,6" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0"/>
-                                    <TextBox x:Name="TxtCctvPort" Text="554" Width="62" Padding="8,6" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0"/>
+                                    <TextBox x:Name="TxtCctvIp" Text="192.168.1.64" Width="138" Padding="8,6" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0" TextChanged="OnLiveRtspInput_Changed"/>
+                                    <TextBox x:Name="TxtCctvPort" Text="554" Width="62" Padding="8,6" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0" TextChanged="OnLiveRtspInput_Changed"/>
                                     <ComboBox x:Name="CmbCctvBrand" Width="140" SelectedIndex="0" Margin="0,0,8,0" Padding="6,5" SelectionChanged="CmbCctvBrand_SelectionChanged">
                                         <ComboBoxItem Content="Hikvision"/>
                                         <ComboBoxItem Content="Dahua"/>
@@ -1543,7 +1601,7 @@
                                         <ComboBoxItem Content="Tiandy"/>
                                         <ComboBoxItem Content="Generic / ONVIF"/>
                                     </ComboBox>
-                                    <TextBox x:Name="TxtCctvUser" Text="admin" Width="92" Padding="8,6" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0"/>
+                                    <TextBox x:Name="TxtCctvUser" Text="admin" Width="92" Padding="8,6" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,8,0" TextChanged="OnLiveRtspInput_Changed"/>
                                     <Button x:Name="BtnProbeCctv" Content="🔍 Probe RTSP &amp; Ports" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" Click="BtnProbeCctv_Click"/>
                                     <Button x:Name="BtnCopyRtsp" Content="📋 Copy RTSP URLs" Style="{StaticResource SafeButtonStyle}" Click="BtnCopyRtsp_Click"/>
                                 </WrapPanel>
@@ -1570,11 +1628,11 @@
                                     <WrapPanel Margin="0,0,0,10">
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblCamCount" Text="Cameras" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtCamCount" Text="8" Width="58" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtCamCount" Text="8" Width="58" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLiveCctvStorage_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblCamRes" Text="Resolution" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <ComboBox x:Name="CmbCamRes" Width="112" SelectedIndex="1" Padding="6,5">
+                                            <ComboBox x:Name="CmbCamRes" Width="112" SelectedIndex="1" Padding="6,5" SelectionChanged="OnLiveCctvStorageSelection_Changed">
                                                 <ComboBoxItem Content="720p (1MP)"/>
                                                 <ComboBoxItem Content="1080p (2MP)"/>
                                                 <ComboBoxItem Content="2K (4MP)"/>
@@ -1585,7 +1643,7 @@
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblCamCodec" Text="Codec" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <ComboBox x:Name="CmbCamCodec" Width="86" SelectedIndex="1" Padding="6,5">
+                                            <ComboBox x:Name="CmbCamCodec" Width="86" SelectedIndex="1" Padding="6,5" SelectionChanged="OnLiveCctvStorageSelection_Changed">
                                                 <ComboBoxItem Content="H.264"/>
                                                 <ComboBoxItem Content="H.265"/>
                                                 <ComboBoxItem Content="H.265+"/>
@@ -1593,19 +1651,19 @@
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblCamFps" Text="FPS" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtCamFps" Text="25" Width="48" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtCamFps" Text="25" Width="48" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLiveCctvStorage_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblCamDays" Text="Days" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtCamDays" Text="30" Width="52" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtCamDays" Text="30" Width="52" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLiveCctvStorage_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblCamDuty" Text="Record %" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtCamDuty" Text="100" Width="54" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtCamDuty" Text="100" Width="54" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLiveCctvStorage_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblCamRaid" Text="RAID Mode" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <ComboBox x:Name="CmbCamRaid" Width="116" SelectedIndex="0" Padding="6,5">
+                                            <ComboBox x:Name="CmbCamRaid" Width="116" SelectedIndex="0" Padding="6,5" SelectionChanged="OnLiveCctvStorageSelection_Changed">
                                                 <ComboBoxItem Content="Single / JBOD"/>
                                                 <ComboBoxItem Content="RAID 1"/>
                                                 <ComboBoxItem Content="RAID 5"/>
@@ -1628,19 +1686,19 @@
                                     <WrapPanel Margin="0,0,0,10">
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblPoeAf" Text="802.3af (15W)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtPoeAf" Text="6" Width="68" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtPoeAf" Text="6" Width="68" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLivePoe_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblPoeAt" Text="802.3at (30W)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtPoeAt" Text="2" Width="68" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtPoeAt" Text="2" Width="68" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLivePoe_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblPoeBt" Text="Hi-PoE PTZ (60W)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtPoeBt" Text="0" Width="76" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtPoeBt" Text="0" Width="76" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLivePoe_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblPoeSwitchW" Text="Switch Watts" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtPoeSwitchW" Text="150" Width="72" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtPoeSwitchW" Text="150" Width="72" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLivePoe_Changed"/>
                                         </StackPanel>
                                         <Button x:Name="BtnCalcPoe" Content="Check PoE" Style="{StaticResource SecondaryButtonStyle}" VerticalAlignment="Bottom" Margin="0,0,0,6" Click="BtnCalcPoe_Click"/>
                                     </WrapPanel>
@@ -1665,7 +1723,7 @@
                                     <WrapPanel Margin="0,0,0,10">
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblLensSensor" Text="Sensor" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <ComboBox x:Name="CmbLensSensor" Width="88" SelectedIndex="1" Padding="6,5">
+                                            <ComboBox x:Name="CmbLensSensor" Width="88" SelectedIndex="1" Padding="6,5" SelectionChanged="OnLiveLensSelection_Changed">
                                                 <ComboBoxItem Content="1/3&quot;"/>
                                                 <ComboBoxItem Content="1/2.8&quot;"/>
                                                 <ComboBoxItem Content="1/2.7&quot;"/>
@@ -1674,7 +1732,7 @@
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblLensRes" Text="Camera MP" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <ComboBox x:Name="CmbLensRes" Width="110" SelectedIndex="2" Padding="6,5">
+                                            <ComboBox x:Name="CmbLensRes" Width="110" SelectedIndex="2" Padding="6,5" SelectionChanged="OnLiveLensSelection_Changed">
                                                 <ComboBoxItem Content="720p (1MP)"/>
                                                 <ComboBoxItem Content="1080p (2MP)"/>
                                                 <ComboBoxItem Content="2K (4MP)"/>
@@ -1685,7 +1743,7 @@
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblLensMm" Text="Lens (mm)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <ComboBox x:Name="CmbLensMm" Width="86" SelectedIndex="2" Padding="6,5">
+                                            <ComboBox x:Name="CmbLensMm" Width="86" SelectedIndex="2" Padding="6,5" SelectionChanged="OnLiveLensSelection_Changed">
                                                 <ComboBoxItem Content="2.8"/>
                                                 <ComboBoxItem Content="3.6"/>
                                                 <ComboBoxItem Content="4.0"/>
@@ -1697,7 +1755,7 @@
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblLensDist" Text="Target (m)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtLensDistM" Text="10" Width="64" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtLensDistM" Text="10" Width="64" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLiveLens_Changed"/>
                                         </StackPanel>
                                         <Button x:Name="BtnCalcLens" Content="Check Lens" Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Bottom" Margin="0,0,0,6" Click="BtnCalcLens_Click"/>
                                     </WrapPanel>
@@ -1714,19 +1772,19 @@
                                     <WrapPanel Margin="0,0,0,10">
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblDcCams" Text="Cameras" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtDcCams" Text="8" Width="55" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtDcCams" Text="8" Width="55" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLiveDcPower_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblDcAmps" Text="IR Amps/Cam" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtDcAmps" Text="0.6" Width="64" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtDcAmps" Text="0.6" Width="64" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLiveDcPower_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblDcCableM" Text="Cable (m)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtDcCableM" Text="35" Width="62" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtDcCableM" Text="35" Width="62" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLiveDcPower_Changed"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblDcWire" Text="Power Wire" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <ComboBox x:Name="CmbDcWire" Width="158" SelectedIndex="3" Padding="6,5">
+                                            <ComboBox x:Name="CmbDcWire" Width="158" SelectedIndex="3" Padding="6,5" SelectionChanged="OnLiveDcPowerSelection_Changed">
                                                 <ComboBoxItem Content="Cat5e 1-Pair (24AWG)"/>
                                                 <ComboBoxItem Content="Cat6 2-Pair (23AWG x2)"/>
                                                 <ComboBoxItem Content="Power 2x0.5mm² (20AWG)"/>
@@ -1737,7 +1795,7 @@
                                         </StackPanel>
                                         <StackPanel Margin="0,0,8,6">
                                             <TextBlock x:Name="LblDcUpsVa" Text="UPS (VA)" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"/>
-                                            <TextBox x:Name="TxtDcUpsVa" Text="1000" Width="64" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                            <TextBox x:Name="TxtDcUpsVa" Text="1000" Width="64" Padding="7,5" Background="{DynamicResource BgInputBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" TextChanged="OnLiveDcPower_Changed"/>
                                         </StackPanel>
                                         <Button x:Name="BtnCalcDcPower" Content="Check 12V &amp; UPS" Style="{StaticResource SafeButtonStyle}" VerticalAlignment="Bottom" Margin="0,0,0,6" Click="BtnCalcDcPower_Click"/>
                                     </WrapPanel>
@@ -1875,21 +1933,38 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Outbound Connections Radar + Browser Extensions Audit (WITH 1-CLICK OPEN IN BROWSER & OPEN FOLDER!) -->
+                        <!-- Outbound Connections Radar + Browser Extensions Audit (LIVE REACTIVE AUTO-SYNC & SELF-HEALING!) -->
                         <Grid Margin="0,0,0,14">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.05*"/>
-                                <ColumnDefinition Width="1.15*"/>
+                                <ColumnDefinition Width="1.02*"/>
+                                <ColumnDefinition Width="1.18*"/>
                             </Grid.ColumnDefinitions>
 
-                            <!-- Outbound Connections (With Locate Exe & Verify Signature Buttons!) -->
+                            <!-- Outbound Connections (With Auto-Sync, Clean Empty State, Locate Exe & Verify Signature!) -->
                             <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,8,0">
                                 <StackPanel>
-                                    <TextBlock x:Name="LblOutboundRadarTitle" Text="🌐 Live Outbound External Connections Radar" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblOutboundRadarTitle" Text="🌐 Live Outbound External Connections Radar" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Background="{DynamicResource ShieldCardBgBrush}" BorderBrush="#10B981" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtConnSyncBadge" Text="● AUTO-SYNC" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentMintBrush}"/>
+                                            </Border>
+                                            <Button Content="🔄" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11" Click="BtnRefreshCyberFast_Click"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Border x:Name="BdEmptyConnections" Background="{DynamicResource ShieldCardBgBrush}" BorderBrush="#10B981" BorderThickness="1" CornerRadius="8" Padding="12,10" Visibility="Collapsed">
+                                        <TextBlock x:Name="TxtEmptyConnections" Text="✔ No active external TCP connections at this moment." FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShieldCardTextBrush}" TextWrapping="Wrap"/>
+                                    </Border>
+
                                     <ItemsControl x:Name="CyberConnectionsListControl">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="{DynamicResource BgElevatedBrush}" BorderBrush="{Binding RowBorder}" BorderThickness="1" CornerRadius="7" Padding="9,7" Margin="0,0,0,5">
+                                                <Border Background="{DynamicResource BgElevatedBrush}" BorderBrush="{Binding RowBorder}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,5">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="*"/>
@@ -1915,33 +1990,62 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- Browser Extensions Audit (Shows Profile, ID, Disk Path + Open in Browser & Open Folder!) -->
+                            <!-- Browser Extensions Audit (Crisp Badge Layout, Zero Truncated '| ID:' Clutter, Instant FileSystemWatcher Removal!) -->
                             <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="8,0,0,0">
                                 <StackPanel>
-                                    <TextBlock x:Name="LblBrowserExtTitle" Text="🔐 Browser Extensions Cookie / Session Audit (Direct Locate &amp; Manage)" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblBrowserExtTitle" Text="🔐 Browser Extensions Cookie / Session Audit" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Background="{DynamicResource ShieldCardBgBrush}" BorderBrush="#10B981" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtExtSyncBadge" Text="● AUTO-SYNC" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentMintBrush}"/>
+                                            </Border>
+                                            <Button Content="🔄" Style="{StaticResource SecondaryButtonStyle}" Padding="8,3" FontSize="11" Click="BtnRefreshCyberFast_Click"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Border x:Name="BdEmptyExtensions" Background="{DynamicResource ShieldCardBgBrush}" BorderBrush="#10B981" BorderThickness="1" CornerRadius="8" Padding="12,10" Visibility="Collapsed">
+                                        <TextBlock x:Name="TxtEmptyExtensions" Text="✔ Clean! Zero browser extensions found across Chrome, Brave, Edge, Vivaldi &amp; Opera." FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShieldCardTextBrush}" TextWrapping="Wrap"/>
+                                    </Border>
+
                                     <ItemsControl x:Name="BrowserExtListControl">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="{DynamicResource BgElevatedBrush}" BorderBrush="{Binding RowBorder}" BorderThickness="1" CornerRadius="7" Padding="10,8" Margin="0,0,0,6">
+                                                <Border Background="{DynamicResource BgElevatedBrush}" BorderBrush="{Binding RowBorder}" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,0,7">
                                                     <StackPanel>
                                                         <Grid>
-                                                            <TextBox Text="{Binding HeaderText, Mode=OneWay}" FontWeight="Bold" FontSize="12.5" Style="{StaticResource SelectableTextStyle}" Margin="0,0,85,0"/>
-                                                            <TextBlock Text="{Binding RiskTag}" FontSize="11" FontWeight="Bold" Foreground="{Binding RiskBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Background="{DynamicResource InspectBtnBgBrush}" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding BrowserProfileBadge}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}"/>
+                                                            </Border>
+                                                            <TextBox Grid.Column="1" Text="{Binding NameVersion, Mode=OneWay}" FontWeight="Bold" FontSize="12.5" Style="{StaticResource SelectableTextStyle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                            <Border Grid.Column="2" Background="{Binding RiskBg}" BorderBrush="{Binding RiskBorder}" BorderThickness="1" CornerRadius="5" Padding="7,2" VerticalAlignment="Top">
+                                                                <TextBlock Text="{Binding RiskTag}" FontSize="10.5" FontWeight="Bold" Foreground="{Binding RiskBrush}"/>
+                                                            </Border>
                                                         </Grid>
-                                                        <TextBox Text="{Binding PermsText, Mode=OneWay}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Style="{StaticResource SelectableTextStyle}" Margin="0,3,0,2"/>
-                                                        <Grid Margin="0,3,0,0">
+
+                                                        <TextBox Text="{Binding PermsText, Mode=OneWay}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Style="{StaticResource SelectableTextStyle}" Margin="0,5,0,5"/>
+
+                                                        <Grid>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*"/>
                                                                 <ColumnDefinition Width="Auto"/>
                                                             </Grid.ColumnDefinitions>
-                                                            <TextBox Text="{Binding LocationText, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
+                                                            <TextBox Text="{Binding ManageUrl, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontSize="10.5"
                                                                      Foreground="{DynamicResource AccentCyanBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap"
                                                                      VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="{Binding FolderPath}"/>
                                                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                                                 <Button Content="{Binding OpenBrowserLabel}" Style="{StaticResource InspectActionButtonStyle}" Padding="9,3" FontSize="11" Margin="0,0,5,0"
                                                                         Tag="{Binding SourceExt}" Click="BtnManageBrowserExt_Click"/>
                                                                 <Button Content="{Binding OpenFolderLabel}" Style="{StaticResource SecondaryButtonStyle}" Padding="9,3" FontSize="11"
-                                                                        Tag="{Binding FolderPath}" Click="BtnOpenExtensionFolder_Click"/>
+                                                                        Tag="{Binding SourceExt}" Click="BtnOpenExtensionFolder_Click"/>
                                                             </StackPanel>
                                                         </Grid>
                                                     </StackPanel>
@@ -1953,10 +2057,20 @@
                             </Border>
                         </Grid>
 
-                        <!-- Startup Registry Inspector (With Locate Exe + Quarantine!) -->
+                        <!-- Startup Registry Inspector (With Auto-Sync, Clean Empty State, Locate Exe + Quarantine!) -->
                         <Border Style="{StaticResource CardStyle}">
                             <StackPanel>
-                                <TextBlock x:Name="LblStartupTitle" Text="Startup Registry Inspector (Locate File or Quarantine Safely To Vault)" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock x:Name="LblStartupTitle" Text="Startup Registry Inspector (Locate File or Quarantine Safely To Vault)" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <Border Background="{DynamicResource ShieldCardBgBrush}" BorderBrush="#10B981" BorderThickness="1" CornerRadius="5" Padding="7,2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtStartupSyncBadge" Text="● AUTO-SYNC" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentMintBrush}"/>
+                                    </Border>
+                                </Grid>
+
+                                <Border x:Name="BdEmptyStartup" Background="{DynamicResource ShieldCardBgBrush}" BorderBrush="#10B981" BorderThickness="1" CornerRadius="8" Padding="12,10" Visibility="Collapsed">
+                                    <TextBlock x:Name="TxtEmptyStartup" Text="✔ Startup Registry is clean — zero auto-run entries registered." FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShieldCardTextBrush}"/>
+                                </Border>
+
                                 <ItemsControl x:Name="StartupListControl">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -2019,11 +2133,20 @@
                 </ScrollViewer>
             </Grid>
 
-            <!-- BOTTOM STATUS BAR -->
+            <!-- BOTTOM STATUS BAR (WITH LIVE AUTO-SYNC BADGE) -->
             <Border Grid.Row="3" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="20,8">
                 <Grid>
-                    <TextBox x:Name="TxtBottomStatus" Text="Ready. Safe mode active." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap" Margin="0,0,180,0"/>
-                    <TextBlock x:Name="TxtLastScanTime" Text="" HorizontalAlignment="Right" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TxtBottomStatus" Text="Ready. Safe mode active." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource ShieldCardBgBrush}" BorderBrush="#10B981" BorderThickness="1" CornerRadius="5" Padding="8,2" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtAutoSyncStatusPill" Text="● AUTO-SYNC LIVE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentMintBrush}"/>
+                        </Border>
+                        <TextBlock x:Name="TxtLastScanTime" Text="" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"/>
+                    </StackPanel>
                 </Grid>
             </Border>
         </Grid>

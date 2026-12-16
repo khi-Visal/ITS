@@ -20,7 +20,7 @@ namespace ITS.Setup;
 
 internal static class Program
 {
-    private const string AppVersion = "5.0.0";
+    private const string AppVersion = "5.1.0";
     private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ITS_PRO";
 
     [STAThread]
@@ -217,7 +217,7 @@ internal static class Program
                     "",
                     installDir,
                     iconRef,
-                    "Launch ITS PRO v5.0");
+                    "Launch ITS PRO v5.1");
 
                 if (File.Exists(guidePdf))
                 {
@@ -248,7 +248,7 @@ internal static class Program
                 RegisterWindowsUninstallEntry(installDir, targetExe, uninstallExe);
             }
 
-            progress?.Report((100, "Installation completed successfully!", "បានដំឡើងកម្មវិធី ITS PRO v5.0 ដោយជោគជ័យ 100%!"));
+            progress?.Report((100, "Installation completed successfully!", "បានដំឡើងកម្មវិធី ITS PRO v5.1 ដោយជោគជ័យ 100%!"));
         });
     }
 
@@ -302,7 +302,7 @@ internal static class Program
             }
             catch { }
 
-            key.SetValue("DisplayName", "ITS PRO v5.0 — Smart IT Support, Cyber Defense & CCTV Suite", RegistryValueKind.String);
+            key.SetValue("DisplayName", "ITS PRO v5.1 — Smart IT Support, Cyber Defense & CCTV Suite", RegistryValueKind.String);
             key.SetValue("DisplayVersion", AppVersion, RegistryValueKind.String);
             key.SetValue("Publisher", "KHI VISAL (@KHIVISAL)", RegistryValueKind.String);
             key.SetValue("DisplayIcon", $"{mainExe},0", RegistryValueKind.String);
@@ -413,7 +413,7 @@ internal sealed class SetupWizardWindow : Window
         };
         verBadge.Child = new TextBlock
         {
-            Text = "v5.0 SETUP",
+            Text = "v5.1 SETUP",
             FontSize = 10,
             FontWeight = FontWeights.Bold,
             Foreground = Brushes.White
@@ -777,7 +777,7 @@ internal sealed class SetupWizardWindow : Window
         }
         else if (_isFinished)
         {
-            _lblStatus.Text = kh ? "✅ បានដំឡើង ITS PRO v5.0 ដោយជោគជ័យ!" : "✅ ITS PRO v5.0 installed successfully!";
+            _lblStatus.Text = kh ? "✅ បានដំឡើង ITS PRO v5.1 ដោយជោគជ័យ!" : "✅ ITS PRO v5.1 installed successfully!";
             _btnPrimary.Content = kh ? "🚀 បើកកម្មវិធី / បញ្ចប់" : "🚀 Finish";
         }
 

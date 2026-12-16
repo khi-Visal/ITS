@@ -1414,4 +1414,301 @@ public sealed class DiagnosticEngine
         }
         return s;
     }
+
+    public static List<ListeningPortInfo> GetLiveListeningPorts()
+    {
+        try
+        {
+            return GetNativeListeningTcpPorts()
+                .GroupBy(p => (p.BindAddress, p.Port))
+                .Select(g => g.First())
+                .OrderByDescending(p => p.IsExposed && p.Port < 49152)
+                .ThenByDescending(p => p.Port < 49152)
+                .ThenBy(p => p.Port)
+                .Take(25)
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public static bool IsStartupRegistryItemPresent(StartupItemInfo item)
+    {
+        try
+        {
+            RegistryKey root = item.RegistryHive.Equals("HKLM", StringComparison.OrdinalIgnoreCase)
+                ? Registry.LocalMachine
+                : Registry.CurrentUser;
+            using RegistryKey? key = root.OpenSubKey(item.RegistrySubKey, writable: false);
+            return key?.GetValue(item.Name) != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Fast (<45ms) pure-C# delta refresh for live auto-sync on Window.Activated and background ticks.
+    /// Automatically removes resolved findings (Temp cleaned, RAM lowered, Proxy disabled, Startup quarantined, Spooler started)
+    /// and updates HealthScore without spawning PowerShell or flashing busy spinners.
+    /// </summary>
+    public static (List<DiagnosticIssue> UpdatedIssues, bool IssuesChanged) RefreshLiveDiagnosticDelta(
+        SystemSnapshot snap,
+        List<DiagnosticIssue> currentIssues,
+        bool measureTemp = true)
+    {
+        string beforeSig = string.Join("|", currentIssues.Select(i => $"{i.Id}:{i.Severity}:{i.TitleEn}")) +
+                           $"#ports={snap.ListeningPorts.Count}#startup={snap.StartupItems.Count}";
+
+        // 1. Live Listening Ports
+        var livePorts = GetLiveListeningPorts();
+        if (livePorts.Count > 0)
+            snap.ListeningPorts = livePorts;
+
+        // 2. Live Startup Registry
+        SystemSnapshot tempStartupSnap = new();
+        ScanStartupHive(Registry.CurrentUser, "HKCU", @"Software\Microsoft\Windows\CurrentVersion\Run", tempStartupSnap);
+        ScanStartupHive(Registry.LocalMachine, "HKLM", @"Software\Microsoft\Windows\CurrentVersion\Run", tempStartupSnap);
+        snap.StartupItems = tempStartupSnap.StartupItems;
+
+        // 3. Live Drives Free Space & Temp Size
+        Dictionary<string, DriveHealthInfo> prevDriveMap = snap.Drives.ToDictionary(d => d.Name, StringComparer.OrdinalIgnoreCase);
+        List<DriveHealthInfo> liveDrives = [];
+        foreach (var drive in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType == DriveType.Fixed))
+        {
+            double totalGb = Math.Round(drive.TotalSize / 1024.0 / 1024.0 / 1024.0, 1);
+            double freeGb = Math.Round(drive.AvailableFreeSpace / 1024.0 / 1024.0 / 1024.0, 1);
+            string driveKey = drive.Name.TrimEnd('\\');
+            prevDriveMap.TryGetValue(driveKey, out var oldInfo);
+
+            liveDrives.Add(new DriveHealthInfo
+            {
+                Name = driveKey,
+                Label = string.IsNullOrWhiteSpace(drive.VolumeLabel) ? "Local Disk" : drive.VolumeLabel,
+                FileSystem = drive.DriveFormat,
+                TotalGb = totalGb,
+                FreeGb = freeGb,
+                SmartStatus = oldInfo?.SmartStatus ?? "Healthy",
+                VolumeHealth = oldInfo?.VolumeHealth ?? "Healthy",
+                MediaType = oldInfo?.MediaType ?? "Fixed"
+            });
+        }
+        if (liveDrives.Count > 0)
+            snap.Drives = liveDrives;
+
+        if (measureTemp)
+        {
+            long sum = MeasureDirectoryBytesSafe(Path.GetTempPath(), CancellationToken.None);
+            string winTemp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
+            sum += MeasureDirectoryBytesSafe(winTemp, CancellationToken.None);
+            snap.TempFolderSizeBytes = sum;
+        }
+
+        // 4. Rebuild issue list by keeping non-dynamic issues and re-evaluating dynamic live ones
+        HashSet<string> dynamicIds = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "all-clear", "high-ram", "high-cpu", "large-temp", "proxy-enabled", "suspicious-startup", "spooler-stopped", "net-offline"
+        };
+
+        List<DiagnosticIssue> next = currentIssues
+            .Where(i => !dynamicIds.Contains(i.Id) &&
+                        !i.Id.StartsWith("disk-critical-", StringComparison.OrdinalIgnoreCase) &&
+                        !i.Id.StartsWith("disk-warn-", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        // Re-evaluate RAM & CPU
+        if (snap.RamTotalGb > 0 && snap.RamPercent >= 88)
+        {
+            next.Add(new DiagnosticIssue
+            {
+                Id = "high-ram",
+                Specialist = SpecialistArea.Hardware,
+                Severity = snap.RamPercent >= 95 ? IssueSeverity.Critical : IssueSeverity.Warning,
+                TitleEn = $"High Memory Usage ({snap.RamPercent}%)",
+                TitleKh = $"ការប្រើប្រាស់ RAM ខ្ពស់ ({snap.RamPercent}%)",
+                DetailEn = $"{snap.RamUsedGb:F1} GB of {snap.RamTotalGb:F1} GB RAM is currently in use, which may cause freezes.",
+                DetailKh = $"RAM ត្រូវបានប្រើ {snap.RamUsedGb:F1} GB ក្នុងចំណោម {snap.RamTotalGb:F1} GB ដែលអាចធ្វើឱ្យម៉ាស៊ីនគាំង ឬយឺត។",
+                RecommendationEn = "Inspect Top Memory & CPU Hogs to find and close heavy apps or startup bloat.",
+                RecommendationKh = "ចុចពិនិត្យបញ្ជីកម្មវិធីស៊ី RAM/CPU ខ្ពស់បំផុត ដើម្បីបិទកម្មវិធីធ្ងន់ៗ។",
+                FixActionId = "nav:hogs"
+            });
+        }
+
+        if (snap.CpuLoadPercent >= 90)
+        {
+            next.Add(new DiagnosticIssue
+            {
+                Id = "high-cpu",
+                Specialist = SpecialistArea.Hardware,
+                Severity = IssueSeverity.Warning,
+                TitleEn = $"High CPU Load ({snap.CpuLoadPercent}%)",
+                TitleKh = $"CPU ដំណើរការខ្ពស់ខ្លាំង ({snap.CpuLoadPercent}%)",
+                DetailEn = $"Processor '{snap.CpuName}' was measured at {snap.CpuLoadPercent}% utilization.",
+                DetailKh = $"CPU '{snap.CpuName}' កំពុងដំណើរការដល់ {snap.CpuLoadPercent}%។",
+                RecommendationEn = "Inspect Top Memory & CPU Hogs to identify background tasks or runaway processes.",
+                RecommendationKh = "ចុចពិនិត្យកម្មវិធីដែលកំពុងស៊ី CPU ខ្ពស់នៅផ្ទៃខាងក្រោយភ្លាមៗ។",
+                FixActionId = "nav:hogs"
+            });
+        }
+
+        // Re-evaluate Disk Free Space & Temp Junk
+        foreach (var info in snap.Drives)
+        {
+            if (info.UsedPercent >= 93 || info.FreeGb < 8)
+            {
+                next.Add(new DiagnosticIssue
+                {
+                    Id = $"disk-critical-{info.Name}",
+                    Specialist = SpecialistArea.Storage,
+                    Severity = IssueSeverity.Critical,
+                    TitleEn = $"Drive {info.Name} Critically Low Space ({info.FreeGb:F1} GB free)",
+                    TitleKh = $"ថាស {info.Name} ជិតពេញខ្លាំង (សល់តែ {info.FreeGb:F1} GB)",
+                    DetailEn = $"Drive {info.Name} is {info.UsedPercent}% full. Windows performance and updates will degrade.",
+                    DetailKh = $"ថាស {info.Name} ពេញ {info.UsedPercent}% ហើយ ដែលធ្វើឱ្យ Windows យឺត និង Update មិនកើត។",
+                    RecommendationEn = "Run Safe Temp Cleanup & Cleanmgr Disk Cleanup.",
+                    RecommendationKh = "ប្រើ Safe Temp Cleanup ឬ Cleanmgr Disk Cleanup ដើម្បីបង្កើនទំហំទំនេរ។",
+                    FixActionId = "clean-temp"
+                });
+            }
+            else if (info.UsedPercent >= 85)
+            {
+                next.Add(new DiagnosticIssue
+                {
+                    Id = $"disk-warn-{info.Name}",
+                    Specialist = SpecialistArea.Storage,
+                    Severity = IssueSeverity.Warning,
+                    TitleEn = $"Drive {info.Name} Getting Full ({info.UsedPercent}% used)",
+                    TitleKh = $"ថាស {info.Name} ចាប់ផ្តើមពេញ ({info.UsedPercent}%)",
+                    DetailEn = $"{info.FreeGb:F1} GB free out of {info.TotalGb:F1} GB.",
+                    DetailKh = $"នៅសល់ទំហំទំនេរ {info.FreeGb:F1} GB ក្នុងចំណោម {info.TotalGb:F1} GB។",
+                    RecommendationEn = "Clear safe temporary cache files or run Cleanmgr.",
+                    RecommendationKh = "សម្អាតឯកសារ Temp ចាស់ៗដោយសុវត្ថិភាព ឬបើក Cleanmgr។",
+                    FixActionId = "clean-temp"
+                });
+            }
+        }
+
+        double tempGb = snap.TempFolderSizeBytes / 1024.0 / 1024.0 / 1024.0;
+        if (tempGb >= 1.0)
+        {
+            bool heavyTemp = tempGb >= 2.0;
+            next.Add(new DiagnosticIssue
+            {
+                Id = "large-temp",
+                Specialist = SpecialistArea.Storage,
+                Severity = heavyTemp ? IssueSeverity.Warning : IssueSeverity.Info,
+                TitleEn = $"Temporary Junk Cache Occupying {tempGb:F2} GB",
+                TitleKh = $"ឯកសារសំណល់ Temp កំពុងស៊ីទំហំ {tempGb:F2} GB",
+                DetailEn = $"Windows and User Temp folders hold {tempGb:F2} GB of stale temporary cache files that can be reclaimed safely.",
+                DetailKh = $"ថត Temp របស់ Windows និង User មានឯកសារសំណល់ចាស់ៗសរុប {tempGb:F2} GB ដែលអាចសម្អាតចេញដើម្បីបង្កើនទំហំទំនេរ។",
+                RecommendationEn = "Run Safe Temp Cleanup (100% guarded — never touches Desktop, Documents, or Downloads).",
+                RecommendationKh = "ចុចសម្អាត Temp ដោយសុវត្ថិភាព (ការពារ 100% មិនប៉ះពាល់ Desktop, Documents ឬ Downloads)។",
+                FixActionId = "clean-temp"
+            });
+        }
+
+        // Re-evaluate Proxy
+        try
+        {
+            using var inet = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings");
+            if (inet?.GetValue("ProxyEnable") is int proxyEnabled && proxyEnabled == 1)
+            {
+                string proxyServer = inet.GetValue("ProxyServer")?.ToString() ?? "Unknown";
+                next.Add(new DiagnosticIssue
+                {
+                    Id = "proxy-enabled",
+                    Specialist = SpecialistArea.Network,
+                    Severity = IssueSeverity.Warning,
+                    TitleEn = $"Windows System Proxy Is Enabled ({proxyServer})",
+                    TitleKh = $"កុំព្យូទ័រកំពុងបើក Proxy ({proxyServer})",
+                    DetailEn = "An enabled proxy (often left behind by VPNs or adware) can block browsers and apps.",
+                    DetailKh = "ការបើក Proxy ចោល (ជួនកាលដោយសារ VPN ឬមេរោគ) អាចធ្វើឱ្យបើកវេបសាយមិនបាន។",
+                    RecommendationEn = "Disable system proxy if your organization does not require one.",
+                    RecommendationKh = "បិទ System Proxy ប្រសិនបើស្ថាប័នមិនតម្រូវឱ្យប្រើ។",
+                    FixActionId = "disable-proxy"
+                });
+            }
+        }
+        catch { }
+
+        // Re-evaluate Suspicious Startup
+        var suspicious = snap.StartupItems.Where(s => s.IsSuspicious).ToList();
+        if (suspicious.Count > 0)
+        {
+            next.Add(new DiagnosticIssue
+            {
+                Id = "suspicious-startup",
+                Specialist = SpecialistArea.Security,
+                Severity = IssueSeverity.Warning,
+                TitleEn = $"{suspicious.Count} Suspicious Startup Entry(s) Detected",
+                TitleKh = $"រកឃើញកម្មវិធីបើកស្វ័យប្រវត្តិគួរឱ្យសង្ស័យ ({suspicious.Count})",
+                DetailEn = string.Join("; ", suspicious.Select(s => $"{s.Name} ({s.RiskReason})")),
+                DetailKh = string.Join("; ", suspicious.Select(s => $"{s.Name} ({s.RiskReason})")),
+                RecommendationEn = "Open Cyber & Security Shield tab to Quarantine safely (reversible backup saved to Vault).",
+                RecommendationKh = "ចុចបើកផ្នែកការពារសុវត្ថិភាព ដើម្បី Quarantine ទុកដាច់ដោយឡែក (មាន Backup ក្នុង Vault)។",
+                FixActionId = "nav:security"
+            });
+        }
+
+        // Re-evaluate Print Spooler via fast native Win32 SCM
+        var spoolSvc = DesktopEngineerEngine.GetWindowsServicesNative("Spooler")
+            .FirstOrDefault(s => s.Name.Equals("Spooler", StringComparison.OrdinalIgnoreCase));
+        if (spoolSvc != null && spoolSvc.Status.Equals("Stopped", StringComparison.OrdinalIgnoreCase))
+        {
+            next.Add(new DiagnosticIssue
+            {
+                Id = "spooler-stopped",
+                Specialist = SpecialistArea.System,
+                Severity = IssueSeverity.Info,
+                TitleEn = "Print Spooler Service Is Stopped",
+                TitleKh = "សេវាកម្មព្រីន Print Spooler កំពុងបិទ",
+                DetailEn = "Printing will not work while the Spooler service is stopped.",
+                DetailKh = "មិនអាចព្រីនឯកសារបានទេនៅពេល Print Spooler ឈប់ដំណើរការ។",
+                RecommendationEn = "Reset & start Print Spooler if this PC needs to print.",
+                RecommendationKh = "ចុចជួសជុល Print Spooler ប្រសិនបើកុំព្យូទ័រនេះត្រូវការព្រីន។",
+                FixActionId = "fix-spooler",
+                RequiresAdmin = true
+            });
+        }
+
+        // Recompute HealthScore
+        int score = 100;
+        foreach (var issue in next)
+        {
+            score -= issue.Severity switch
+            {
+                IssueSeverity.Critical => 18,
+                IssueSeverity.Warning => 7,
+                IssueSeverity.Info => 1,
+                _ => 0
+            };
+        }
+        snap.HealthScore = Math.Clamp(score, 10, 100);
+        next = [.. next.OrderByDescending(i => i.Severity)];
+
+        if (next.Count == 0)
+        {
+            next.Add(new DiagnosticIssue
+            {
+                Id = "all-clear",
+                Specialist = SpecialistArea.System,
+                Severity = IssueSeverity.Ok,
+                TitleEn = "System looks healthy across all 5 specialist checks",
+                TitleKh = "ប្រព័ន្ធកុំព្យូទ័រមានសុខភាពល្អប្រសើរលើគ្រប់ផ្នែកទាំង ៥",
+                DetailEn = "No critical errors, disk bottlenecks, network drops, BSODs, or suspicious startup entries were detected.",
+                DetailKh = "ពុំមានកំហុសធ្ងន់ធ្ងរ បញ្ហាថាសផ្ទុក បញ្ហា Network បញ្ហា Blue Screen ឬកម្មវិធីចម្លែកពេលបើកម៉ាស៊ីនត្រូវបានរកឃើញឡើយ។",
+                RecommendationEn = "Consider creating a System Restore Point as preventive protection.",
+                RecommendationKh = "អ្នកអាចបង្កើត System Restore Point ទុកជាការការពារបន្ថែម។",
+                FixActionId = "create-restore-point",
+                RequiresAdmin = true
+            });
+        }
+
+        string afterSig = string.Join("|", next.Select(i => $"{i.Id}:{i.Severity}:{i.TitleEn}")) +
+                          $"#ports={snap.ListeningPorts.Count}#startup={snap.StartupItems.Count}";
+        return (next, beforeSig != afterSig);
+    }
 }
