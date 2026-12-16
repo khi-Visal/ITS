@@ -595,14 +595,20 @@ public sealed class DiagnosticEngine
         const int AfInet = 2;
         const int TcpTableOwnerPidListener = 3;
 
-        Dictionary<int, string> procMap = new()
+        Dictionary<int, (string Name, string ExePath)> procMap = new()
         {
-            [0] = "Idle",
-            [4] = "System"
+            [0] = ("Idle", "-"),
+            [4] = ("System", "-")
         };
         foreach (Process p in Process.GetProcesses())
         {
-            try { procMap[p.Id] = p.ProcessName; }
+            try
+            {
+                string pName = p.ProcessName;
+                string pPath = "-";
+                try { pPath = p.MainModule?.FileName ?? "-"; } catch { }
+                procMap[p.Id] = (pName, pPath);
+            }
             catch { }
             finally { p.Dispose(); }
         }
@@ -631,11 +637,11 @@ public sealed class DiagnosticEngine
 
                 string addr = new IPAddress(BitConverter.GetBytes(row.dwLocalAddr)).ToString();
                 int pid = (int)row.dwOwningPid;
-                string procName = procMap.TryGetValue(pid, out string? name) && !string.IsNullOrWhiteSpace(name)
-                    ? name
-                    : "System";
+                var (procName, exePath) = procMap.TryGetValue(pid, out var pInfo) && !string.IsNullOrWhiteSpace(pInfo.Name)
+                    ? pInfo
+                    : ("System", "-");
 
-                ports.Add(CreatePortInfo(port, addr, procName, pid));
+                ports.Add(CreatePortInfo(port, addr, procName, pid, exePath));
             }
         }
         finally
@@ -723,7 +729,7 @@ public sealed class DiagnosticEngine
         if (port > 0) list.Add(CreatePortInfo(port, addr, proc, pid));
     }
 
-    private static ListeningPortInfo CreatePortInfo(int port, string addr, string proc, int pid)
+    private static ListeningPortInfo CreatePortInfo(int port, string addr, string proc, int pid, string exePath = "-")
     {
         bool isExposed = !addr.StartsWith("127.");
         bool isSensitive = isExposed && port is 21 or 22 or 23 or 135 or 139 or 445 or 1433 or 3306 or 3389 or 5432 or 5900;
@@ -760,6 +766,7 @@ public sealed class DiagnosticEngine
             BindAddress = addr,
             ProcessName = proc,
             Pid = pid,
+            ExePath = exePath,
             IsExposed = isExposed,
             IsSensitive = isSensitive,
             ServiceNote = note

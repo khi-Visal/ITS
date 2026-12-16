@@ -97,6 +97,7 @@ public sealed class ListeningPortInfo
     public required string BindAddress { get; init; }
     public string ProcessName { get; init; } = "-";
     public int Pid { get; init; }
+    public string ExePath { get; init; } = "-";
     public bool IsExposed { get; init; }
     public bool IsSensitive { get; init; }
     public string ServiceNote { get; init; } = "";
@@ -145,9 +146,43 @@ public sealed class CctvStorageResult
 {
     public double PerCameraMbps { get; init; }
     public double TotalBandwidthMbps { get; init; }
+    public int RecommendedNvrMbps { get; init; }
     public double DailyGb { get; init; }
     public double TotalStorageTb { get; init; }
+    public double FormattedTiB { get; init; }
+    public double RaidRawRequiredTb { get; init; }
+    public string RaidNoteEn { get; init; } = "";
+    public string RaidNoteKh { get; init; } = "";
     public string RecommendedHdd { get; init; } = "";
+}
+
+public sealed class CctvLensDoriResult
+{
+    public double FocalLengthMm { get; init; }
+    public double HorizontalFovDeg { get; init; }
+    public double SceneWidthMeters { get; init; }
+    public double SceneHeightMeters { get; init; }
+    public double PixelsPerMeterAtTarget { get; init; }
+    public double DetectDistanceM { get; init; }
+    public double ObserveDistanceM { get; init; }
+    public double RecognizeDistanceM { get; init; }
+    public double IdentifyDistanceM { get; init; }
+    public string VerdictEn { get; init; } = "";
+    public string VerdictKh { get; init; } = "";
+    public bool PassesRecognition { get; init; }
+}
+
+public sealed class CctvDcPowerResult
+{
+    public int CameraCount { get; init; }
+    public double TotalCurrentAmps { get; init; }
+    public int RecommendedPsuAmps { get; init; }
+    public double VoltageDropVolts { get; init; }
+    public double VoltageAtCamera { get; init; }
+    public double DropPercent { get; init; }
+    public bool VoltageOk { get; init; }
+    public int EstimatedUpsMinutes { get; init; }
+    public double TotalSystemWatts { get; init; }
 }
 
 public sealed class InstalledAppInfo
@@ -317,9 +352,12 @@ public sealed class ExternalConnectionInfo
 public sealed class BrowserExtensionRiskInfo
 {
     public required string Browser { get; init; }
+    public string ProfileName { get; init; } = "Default";
     public required string ExtensionId { get; init; }
     public required string Name { get; init; }
     public string Version { get; init; } = "-";
+    public string FolderPath { get; init; } = "-";
+    public string ManageUrl { get; init; } = "-";
     public string PermissionsSummary { get; init; } = "-";
     public bool IsHighRisk { get; init; }
     public string RiskNoteEn { get; init; } = "";

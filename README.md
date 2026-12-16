@@ -1,10 +1,10 @@
-# ITS PRO v4.0 — Cyber Defense, Smart IT Support, Network & CCTV Suite
+# ITS PRO v5.0 — 2026-2027 Smart Cyber Defense, IT Support, Network & Pro CCTV Suite
 
 <p align="left">
   <img src="src/ITS/Assets/its_256.png" width="84" alt="ITS Logo"/>
 </p>
 
-**ITS PRO v4.0 (`ITS.exe`)** គឺជាឈុតកម្មវិធី Portable IT Support & Cyber Anti-Hack គ្រប់ជំនាញសម្រាប់ការងារប្រចាំថ្ងៃ (មិនចាំបាច់ Install មិនក្លាយជា App ជាប់ម៉ាស៊ីនអតិថិជន) រចនាជាភាសា **ខ្មែរ / English** ជាមួយប្រអប់ស្វែងរករហ័ស **`Ctrl + K`** និងប្រព័ន្ធការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
+**ITS PRO v5.0 (`ITS.exe`)** គឺជាឈុតកម្មវិធីជំនួយការ IT Support ឆ្លាតវៃជំនាន់ថ្មី **2026–2027** & Cyber Anti-Hack គ្រប់ជំនាញសម្រាប់ការងារប្រចាំថ្ងៃ (Portable Single-File មិនចាំបាច់ Install) មានប៊ូតុងប្តូរផ្ទៃ **ស / ខ្មៅ (Light & Dark Mode)**, ប៊ូតុងរូបភាពប្តូរភាសា **ខ្មែរ ⇄ English**, អាចអូស **Mouse Select & Copy** ទូទាំងកម្មវិធី, ប្រអប់ស្វែងរករហ័ស **`Ctrl + K`**, និងប្រព័ន្ធការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
 
 📩 **ទំនាក់ទំនង Telegram ផ្ទាល់**: [https://t.me/KHIVISAL](https://t.me/KHIVISAL) (`@KHIVISAL`)
 
@@ -28,21 +28,19 @@ curl -fLo "%TEMP%\i.exe" https://github.com/khi-Visal/ITS/releases/latest/downlo
 
 ---
 
-## 🛡️ អ្វីដែលថ្មី និងខ្លាំងពិសេសក្នុង ITS PRO v4.0 (Cyber & Workplace Edition)
+## 🛡️ អ្វីដែលថ្មី និងខ្លាំងពិសេសក្នុង ITS PRO v5.0 (2026–2027 Smart Edition)
 
-1. **🔍 Global Quick Finder (`Ctrl + K` / `F5`)**
-   - វាយពាក្យគន្លឹះជាខ្មែរ ឬអង់គ្លេស (ឧ. `printer`, `ព្រីន`, `wifi`, `hack`, `usb`, `onedrive`, `teams`, `dns`) លើក្បាលកម្មវិធី ដើម្បីរកឃើញមុខងារជួសជុលភ្លាមក្នុង ១ វិនាទី។
-2. **🛡️ AI-Era Cyber & Anti-Hack Shield (`CyberSecurityEngine`)**
-   - **Live Outbound Connection Radar**: ចាប់កម្មវិធី ឬ Script បង្កប់ (`powershell`, `cmd`, `mshta`, ឬ `.exe` ក្នុង `Temp`/`Downloads`) ដែលកំពុងលួចបញ្ជូនទិន្នន័យទៅ Server ខាងក្រៅ។
-   - **Suspect File / Fake AI Installer Verifier**: ពិនិត្យ **Digital Signature (Authenticode)**, **SHA-256 Hash**, មេរោគបន្លំកន្ទុយពីរជាន់ (`.pdf.exe`) និង **ប្រភពវេបសាយដែលបាន Download (`Zone.Identifier`)** ដោយមិនបើកដំណើរការ File។
-   - **Browser Extension Session-Stealer Audit**: ស្កេន Extensions ក្នុង `Chrome`, `Edge`, `Brave` ដែលមានសិទ្ធិអាន Cookies/គណនីគ្រប់វេបសាយ។
-   - **1-Click AI Anti-Hack Hardening**: បើកទប់ស្កាត់កម្មវិធីក្លែងក្លាយ (Defender PUA), បិទមេរោគឆ្លងតាម USB AutoRun, បង្ហាញកន្ទុយ File `.exe` ពិត, បិទ `RemoteRegistry` និងសម្អាត Password/OTP ដែលសល់ក្នុង Clipboard។
-3. **🏢 Workplace Daily Lifesavers (43 Guarded Repairs + Live Inspectors)**
-   - **មើលលេខសម្ងាត់ Wi-Fi ចាស់ៗ (`Saved Wi-Fi Passwords`)** + ចម្លង ១ ចុច។
-   - **រកមូលហេតុម៉ាស៊ីនគាំងយឺត (`Top Memory & CPU Hogs`)** + ចាប់កម្មវិធីរត់ចេញពីផ្លូវសង្ស័យ។
-   - ជួសជុល **Printer Share Error `0x0000011b` / `0x00000709`**, **បើក LAN File/Printer Sharing**, **ផ្តាច់ SMB Login ចាស់ (`net use`)**, **Reset OneDrive គាំង**, **កែ Copy/Paste & RDP Clipboard**, **ដោះសោ USB Write-Protected**, **សម្អាត Cache Web Chrome/Edge ដោយរក្សាទុក Login/Password**, និង **បិទ Fast Startup**។
-4. **🌐📹 Network Admin, Software, Network Basic & CCTV Specialist**
-   - Steady-State Speed Test, LAN `/24` ARP+Vendor Scanner, Traceroute, DNS Lookup, TCP Port Scanner, Listening Ports (`GetExtendedTcpTable`), Subnet CIDR Calculator, RJ45 T568B/A, CCTV Discovery (`554/8000/37777/3702`), RTSP Probe & HDD/PoE Calculators។
+1. **☀️🌙 1-Click Light / Dark Mode + រូបប្តូរភាសា + អូស Mouse Select & Copy គ្រប់កន្លែង**
+   - ប្តូរផ្ទៃ **ស (Light Mode)** និង **ខ្មៅ (Dark Mode)** ឬប្តូរភាសា **ខ្មែរ / English** ដោយគ្រាន់តែចុចលើរូបតំណាង (Icon) ១ ដង និងអាចអូស Mouse Copy Serial, IP, MAC, Port, Error ឬលទ្ធផលគណនាគ្រប់ផ្ទាំង។
+2. **🎯 2026–2027 Smart Symptom Root-Cause Triage & 1-Click Official Winget Deployer**
+   - វិភាគរោគសញ្ញារហ័ស ៦ ករណី (ម៉ាស៊ីនយឺត, អត់ដើរ Net/Wi-Fi, Printer/Share Error, សង្ស័យគេ Hack, សំឡេង/Camera, BSOD) និងដំឡើងកម្មវិធីផ្លូវការ ១-ចុច តាម Microsoft Winget (`VC++ Redist AIO`, `Chrome`, `Firefox`, `7-Zip`, `VLC`, `Telegram`, `AnyDesk`, `Acrobat`, `Notepad++`, `Zoom`)។
+3. **🛡️ AI-Era Cyber & Anti-Hack Shield (`CyberSecurityEngine` + Direct Locate)**
+   - **Browser Extension Session-Stealer Audit**: ស្កេនគ្រប់ Profile (`Chrome`, `Edge`, `Brave`, `Opera`, `Vivaldi`) បង្ហាញ Profile + ID + ប៊ូតុង **បើកក្នុង Browser ផ្ទាល់** និង **បើកថតឯកសារលើម៉ាស៊ីន**។
+   - **Live Outbound Connection Radar + Panic Network Cut-Off**: បើកទីតាំង `.exe` ផ្ទាល់, ស្កេន Digital Signature/SHA-256/Download URL, និងប៊ូតុង **បន្ទាន់៖ ផ្តាច់ Network ភ្លាម** ពេលមានគេកំពុង Hack។
+4. **🏢 52 Guarded IT Repairs + Direct Process / Port / Printer Controls**
+   - បន្ថែមការជួសជុល `VCRUNTIME140.dll`, Camera & Mic, WinHTTP Proxy, Windows Credential Manager, Blank Defender UI, Frozen Start/Taskbar, Missing Wi-Fi Icon (`WlanSvc`) ព្រមទាំងប៊ូតុងបើកទីតាំង ឬបិទកម្មវិធីស៊ី RAM ខ្ពស់។
+5. **📹🌐 Pro 4-Calculator CCTV Engineering & Network Suite**
+   - **៤ ម៉ាស៊ីនគណនា CCTV កម្រិតវិស្វករ**៖ (១) Storage + ទំហំពិតក្នុង NVR (`TiB`) + `RAID 0/1/5/6/10`, (២) `PoE / Hi-PoE PTZ 60W` + Gigabit Uplink, (៣) **លេខ Lens (`2.8mm–16mm`), មុំមើល (`HFoV°`) & ចម្ងាយចាប់មុខ/ស្លាកលេខស្តង់ដារ `DORI PPM`**, និង (៤) **ដុំភ្លើងរួម `12V (Amps)`, ការធ្លាក់ភ្លើងខ្សែពេលយប់ (`IR Voltage Drop`) & រយៈពេលកាន់ភ្លើង `UPS (VA)`**។
 
 ---
 

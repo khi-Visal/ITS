@@ -567,6 +567,123 @@ public static class RepairEngine
             SafetyGuaranteeKh = "សម្អាតតែអក្សរដែល Copy កាន់ក្នុង Clipboard ប៉ុណ្ណោះ គ្មានប៉ះពាល់ឯកសារឡើយ។",
             RiskLevel = FixRiskLevel.SafeFix,
             RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "fix-vcruntime-dll",
+            Specialist = SpecialistArea.System,
+            TitleEn = "Fix Missing VCRUNTIME140.dll / MSVCP140.dll (VC++ Redist AIO)",
+            TitleKh = "ជួសជុលបញ្ហាបាត់ VCRUNTIME140.dll / MSVCP140.dll (ដំឡើង Microsoft VC++ ផ្លូវការ)",
+            DescriptionEn = "Installs or repairs official Microsoft Visual C++ 2015-2022 Redistributable (x64 & x86) via Winget.",
+            DescriptionKh = "ដំឡើង ឬជួសជុល Microsoft Visual C++ 2015-2022 (x64 & x86) ផ្លូវការ ដើម្បីកែ Error បើកកម្មវិធីមិនចេញដោយសារបាត់ DLL។",
+            SafetyGuaranteeEn = "Official signed Microsoft Visual C++ runtime packages only; zero user files modified.",
+            SafetyGuaranteeKh = "ទាញយកតែកញ្ចប់ផ្លូវការរបស់ Microsoft ប៉ុណ្ណោះ មិនប៉ះពាល់ឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.SafeFix,
+            RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "fix-camera-mic",
+            Specialist = SpecialistArea.Hardware,
+            TitleEn = "Fix Webcam & Microphone Blocked / Stuck (Zoom, Teams, Telegram)",
+            TitleKh = "ជួសជុល Camera & មីក្រូហ្វូនប្រើមិនកើតក្នុង Zoom / Teams / Telegram",
+            DescriptionEn = "Enables Windows Camera/Mic privacy consent flags and restarts Windows Camera FrameServer & Audio services.",
+            DescriptionKh = "បើកសិទ្ធិប្រើ Camera និង Microphone ក្នុង Windows ព្រមទាំង Restart សេវាកម្ម FrameServer និង Audio។",
+            SafetyGuaranteeEn = "Restarts camera/audio services and enables standard privacy access; zero files touched.",
+            SafetyGuaranteeKh = "គ្រាន់តែ Restart សេវាកម្មសំឡេង/កាមេរ៉ា និងបើកសិទ្ធិប្រើប៉ុណ្ណោះ គ្មានប៉ះពាល់ឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "reset-winhttp-proxy",
+            Specialist = SpecialistArea.Network,
+            TitleEn = "Reset WinHTTP System Proxy (Fix Office 365 / Windows Update / Winget)",
+            TitleKh = "ជួសជុល WinHTTP System Proxy (កែបញ្ហា Windows Update / Office ភ្ជាប់អ៊ីនធឺណិតមិនកើត)",
+            DescriptionEn = "Resets system-wide WinHTTP proxy settings (netsh winhttp reset proxy) left behind by VPNs or malware.",
+            DescriptionKh = "សម្អាតប្រព័ន្ធ WinHTTP Proxy កម្រិត System ដែលសេសសល់ពី VPN ឬមេរោគ ធ្វើឱ្យ Update និង Office ដើរធម្មតាវិញ។",
+            SafetyGuaranteeEn = "Sets WinHTTP back to direct connection; zero user data modified.",
+            SafetyGuaranteeKh = "កំណត់ WinHTTP ទៅការភ្ជាប់ផ្ទាល់ស្តង់ដារវិញ មិនប៉ះពាល់ទិន្នន័យឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "open-credential-mgr",
+            Specialist = SpecialistArea.System,
+            TitleEn = "Open Windows Credential Manager (Fix Wrong NAS / Shared Folder Login)",
+            TitleKh = "បើក Windows Credential Manager (កែបញ្ជី Password ថត Share / NAS ដែលជាប់ខុស)",
+            DescriptionEn = "Opens Credential Manager directly so technicians can clear or update cached SMB, NAS, and Office logins.",
+            DescriptionKh = "បើកផ្ទាំងគ្រប់គ្រងលេខសម្ងាត់ Windows ភ្លាមៗ ដើម្បីលុប ឬកែ Password ថត Share LAN/NAS ដែលជាប់គាំង។",
+            SafetyGuaranteeEn = "Read-only control panel launch; changes only happen if you edit a credential.",
+            SafetyGuaranteeKh = "គ្រាន់តែបើកផ្ទាំងគ្រប់គ្រងផ្លូវការរបស់ Windows ប៉ុណ្ណោះ។",
+            RiskLevel = FixRiskLevel.ReadOnly,
+            RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "fix-defender-ui",
+            Specialist = SpecialistArea.Security,
+            TitleEn = "Repair Blank Windows Security / Defender App (SecHealthUI Reset)",
+            TitleKh = "ជួសជុលកម្មវិធី Windows Security បើកមកលោតផ្ទាំងសទទេ ឬបើកមិនចេញ",
+            DescriptionEn = "Re-registers Microsoft.SecHealthUI Appx package when Windows 11 Security opens blank or errors out.",
+            DescriptionKh = "ចុះឈ្មោះកញ្ចប់ Microsoft.SecHealthUI ឡើងវិញ កែបញ្ហាចូល Windows Defender លោតផ្ទាំងទទេ ឬគាំង។",
+            SafetyGuaranteeEn = "Re-registers built-in Windows Security UI manifest only; zero files harmed.",
+            SafetyGuaranteeKh = "ជួសជុលតែផ្ទាំងកម្មវិធី Windows Security ដើមប៉ុណ្ណោះ មិនប៉ះពាល់ឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "fix-taskbar-start",
+            Specialist = SpecialistArea.System,
+            TitleEn = "Repair Frozen Windows Start Menu & Taskbar (Shell Host Reset)",
+            TitleKh = "ជួសជុលបញ្ហាចុច Start Menu ឬ Taskbar មិនដើរ / គាំងលើ Windows 10 & 11",
+            DescriptionEn = "Restarts StartMenuExperienceHost, ShellExperienceHost, SearchHost, and Explorer cleanly without logging out.",
+            DescriptionKh = "បិទបើកដំណើរការ Start Menu, Taskbar និង Search Host ឱ្យដើររលូនឡើងវិញភ្លាមៗ ដោយមិនបាច់ Sign out។",
+            SafetyGuaranteeEn = "Restarts UI shell processes only; open apps and user files remain intact.",
+            SafetyGuaranteeKh = "បិទបើកតែផ្ទាំងរបារ Taskbar/Start ប៉ុណ្ណោះ មិនបិទកម្មវិធីកំពុងធ្វើការ ឬប៉ះពាល់ឯកសារឡើយ។",
+            RiskLevel = FixRiskLevel.SafeFix,
+            RequiresAdmin = false
+        },
+        new FixAction
+        {
+            Id = "reset-wlan-autoconfig",
+            Specialist = SpecialistArea.Network,
+            TitleEn = "Fix Missing Wi-Fi Icon / Stuck Wireless Adapter (WlanSvc Reset)",
+            TitleKh = "ជួសជុលបញ្ហាបាត់រូប Wi-Fi ឬ Wi-Fi ជាប់គាំងភ្ជាប់មិនចូល (Reset WlanSvc)",
+            DescriptionEn = "Restarts WLAN AutoConfig (WlanSvc) and Network Connection Broker to revive disappeared Wi-Fi adapters.",
+            DescriptionKh = "Restart សេវាកម្ម WLAN AutoConfig ដើម្បីហៅរូបសញ្ញា Wi-Fi ដែលបាត់ ឬគាំងឱ្យដំណើរការធម្មតាវិញ។",
+            SafetyGuaranteeEn = "Restarts Windows wireless service only; saved Wi-Fi passwords remain untouched.",
+            SafetyGuaranteeKh = "រក្សាលេខសម្ងាត់ Wi-Fi ចាស់ៗទាំងអស់ដដែល មិនបាត់បង់ឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "emergency-net-isolate",
+            Specialist = SpecialistArea.Security,
+            TitleEn = "EMERGENCY: Instant Network Cut-Off (Stop Active Hack / Ransomware)",
+            TitleKh = "បន្ទាន់ (Panic)៖ ផ្តាច់អ៊ីនធឺណិត & LAN ភ្លាមៗ ពេលសង្ស័យគេកំពុង Hack ឬមេរោគកំពុងរាលដាល",
+            DescriptionEn = "Immediately disables active Ethernet and Wi-Fi network adapters to cut hacker/C2/ransomware remote control.",
+            DescriptionKh = "បិទកាតបណ្តាញ Wi-Fi និង LAN ទាំងអស់ភ្លាមៗ ដើម្បីកាត់ផ្តាច់ហេកឃ័រ ឬមេរោគលួចទិន្នន័យពីចម្ងាយ (អាចបើកវិញបាន ១-ចុច)។",
+            SafetyGuaranteeEn = "Disables network adapters cleanly via NetAdapter; click 'Restore Network' anytime to reconnect.",
+            SafetyGuaranteeKh = "គ្រាន់តែបិទកាត Network បណ្តោះអាសន្នប៉ុណ្ណោះ អាចចុច 'ភ្ជាប់ Network ឡើងវិញ' បានគ្រប់ពេល។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
+        },
+        new FixAction
+        {
+            Id = "emergency-net-restore",
+            Specialist = SpecialistArea.Security,
+            TitleEn = "Restore Network Adapters After Emergency Isolation",
+            TitleKh = "បើកភ្ជាប់កាតបណ្តាញ Wi-Fi & LAN ឱ្យដំណើរការធម្មតាឡើងវិញ",
+            DescriptionEn = "Re-enables physical Ethernet and Wi-Fi adapters that were disabled during emergency isolation.",
+            DescriptionKh = "បើកដំណើរការកាតបណ្តាញ Ethernet និង Wi-Fi ដែលបានបិទឱ្យភ្ជាប់អ៊ីនធឺណិតធម្មតាវិញ។",
+            SafetyGuaranteeEn = "Enables disabled physical network adapters safely; zero data impact.",
+            SafetyGuaranteeKh = "បើកកាត Network ឡើងវិញដោយសុវត្ថិភាព មិនប៉ះពាល់ទិន្នន័យឡើយ។",
+            RiskLevel = FixRiskLevel.AdminRequired,
+            RequiresAdmin = true
         }
     ];
 
@@ -630,6 +747,15 @@ public static class RepairEngine
             "show-file-extensions" => ShowFileExtensionsSafe(),
             "harden-ai-anti-hack" => await HardenAiAntiHackAsync(ct),
             "scrub-clipboard-secrets" => await ScrubClipboardSecretsAsync(ct),
+            "fix-vcruntime-dll" => await FixVcRuntimeDllAsync(ct),
+            "fix-camera-mic" => await FixCameraAndMicAsync(ct),
+            "reset-winhttp-proxy" => await RunElevatedCommandAsync("netsh.exe winhttp reset proxy", "WinHTTP Proxy Reset", 20000, ct),
+            "open-credential-mgr" => OpenShellTarget("control.exe", "Windows Credential Manager", "/name Microsoft.CredentialManager"),
+            "fix-defender-ui" => await FixDefenderUiAsync(ct),
+            "fix-taskbar-start" => await FixTaskbarAndStartMenuAsync(ct),
+            "reset-wlan-autoconfig" => await RestartServicesAsync(["WlanSvc", "NcbService"], "WLAN AutoConfig & Network Broker", ct),
+            "emergency-net-isolate" => await SetNetworkIsolationAsync(isolate: true, ct),
+            "emergency-net-restore" => await SetNetworkIsolationAsync(isolate: false, ct),
             _ => new ActionExecutionResult { Success = false, SummaryEn = "Not implemented", SummaryKh = "មិនទាន់មាន" }
         };
 
@@ -1193,11 +1319,11 @@ public static class RepairEngine
         SummaryKh = "ការស្នើសិទ្ធិ UAC ត្រូវបានបោះបង់។ គ្មានការកែប្រែណាមួយឡើយ។"
     };
 
-    private static ActionExecutionResult OpenShellTarget(string target, string label)
+    private static ActionExecutionResult OpenShellTarget(string target, string label, string arguments = "")
     {
         try
         {
-            Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true });
+            Process.Start(new ProcessStartInfo { FileName = target, Arguments = arguments, UseShellExecute = true });
             return new ActionExecutionResult
             {
                 Success = true,
@@ -1529,6 +1655,186 @@ public static class RepairEngine
             Success = true,
             SummaryEn = "Clipboard memory scrubbed clean — copied passwords, API keys, and tokens removed.",
             SummaryKh = "បានលុបសម្អាត Password, OTP និង Token ចេញពី Clipboard ដោយសុវត្ថិភាព!",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> FixVcRuntimeDllAsync(CancellationToken ct)
+    {
+        var (code1, out1) = await CommandRunner.RunProcessAsync(
+            "winget.exe",
+            "install --id Microsoft.VCRedist.2015+.x64 -e --accept-package-agreements --accept-source-agreements --disable-interactivity",
+            180000,
+            ct);
+        var (code2, out2) = await CommandRunner.RunProcessAsync(
+            "winget.exe",
+            "install --id Microsoft.VCRedist.2015+.x86 -e --accept-package-agreements --accept-source-agreements --disable-interactivity",
+            180000,
+            ct);
+
+        string combined = $"{out1}\n{out2}".Trim();
+        bool ok = code1 == 0 || code2 == 0 || combined.Contains("already installed", StringComparison.OrdinalIgnoreCase) || combined.Contains("No available upgrade", StringComparison.OrdinalIgnoreCase);
+        return new ActionExecutionResult
+        {
+            Success = ok,
+            SummaryEn = ok
+                ? "Microsoft Visual C++ 2015-2022 Redistributable (x64 & x86) verified/installed cleanly."
+                : "Winget finished with notices — check internet or run as Admin.",
+            SummaryKh = ok
+                ? "បានដំឡើង ឬផ្ទៀងផ្ទាត់ Microsoft Visual C++ 2015-2022 (x64 & x86) រួចរាល់! បញ្ហាបាត់ VCRUNTIME140.dll ត្រូវបានដោះស្រាយ។"
+                : "ការដំឡើង VC++ បានបញ្ចប់ដោយមានកំណត់សម្គាល់ (សូមពិនិត្យអ៊ីនធឺណិត)។",
+            OutputLog = combined
+        };
+    }
+
+    private static async Task<ActionExecutionResult> FixCameraAndMicAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var camUser = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam", writable: true);
+            camUser.SetValue("Value", "Allow", RegistryValueKind.String);
+            using var micUser = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone", writable: true);
+            micUser.SetValue("Value", "Allow", RegistryValueKind.String);
+        }
+        catch { }
+
+        const string ps = """
+            foreach ($cap in @('webcam', 'microphone')) {
+                $p = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$cap"
+                if (Test-Path $p) { Set-ItemProperty -Path $p -Name 'Value' -Value 'Allow' -ErrorAction SilentlyContinue }
+            }
+            foreach ($svc in @('FrameServer', 'Audiosrv', 'AudioEndpointBuilder')) {
+                Restart-Service -Name $svc -Force -ErrorAction SilentlyContinue
+                $st = (Get-Service -Name $svc -ErrorAction SilentlyContinue).Status
+                Write-Output "$svc => $st"
+            }
+            """;
+
+        var (code, output, cancelled) = await CommandRunner.RunElevatedPowerShellAsync(ps, 35000, ct);
+        if (cancelled) return UacCancelledResult();
+
+        return new ActionExecutionResult
+        {
+            Success = code == 0 || !string.IsNullOrWhiteSpace(output),
+            SummaryEn = "Webcam & Microphone privacy permissions enabled and Camera FrameServer + Audio services restarted!",
+            SummaryKh = "បានបើកសិទ្ធិប្រើ Camera & មីក្រូហ្វូន និងបាន Restart សេវាកម្មសំឡេង/កាមេរ៉ារួចរាល់!",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> FixDefenderUiAsync(CancellationToken ct)
+    {
+        const string ps = """
+            Get-AppxPackage Microsoft.SecHealthUI -AllUsers -ErrorAction SilentlyContinue |
+                ForEach-Object {
+                    Add-AppxPackage -DisableDevelopmentMode -Register "$($_.InstallLocation)\AppXManifest.xml" -ErrorAction SilentlyContinue
+                    Write-Output "Re-registered SecHealthUI from $($_.InstallLocation)"
+                }
+            """;
+        var (code, output, cancelled) = await CommandRunner.RunElevatedPowerShellAsync(ps, 45000, ct);
+        if (cancelled) return UacCancelledResult();
+
+        return new ActionExecutionResult
+        {
+            Success = code == 0,
+            SummaryEn = "Windows Security (SecHealthUI) package re-registered cleanly.",
+            SummaryKh = "បានជួសជុលផ្ទាំងកម្មវិធី Windows Security (SecHealthUI) រួចរាល់!",
+            OutputLog = string.IsNullOrWhiteSpace(output) ? "SecHealthUI Appx re-registration executed." : output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> FixTaskbarAndStartMenuAsync(CancellationToken ct)
+    {
+        const string ps = """
+            foreach ($proc in @('StartMenuExperienceHost', 'ShellExperienceHost', 'SearchHost')) {
+                Stop-Process -Name $proc -Force -ErrorAction SilentlyContinue
+                Write-Output "Reset UI host: $proc"
+            }
+            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 900
+            if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) {
+                Start-Process explorer.exe
+            }
+            Write-Output 'Windows Taskbar, Start Menu & Explorer refreshed cleanly.'
+            """;
+        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 20000, ct);
+        return new ActionExecutionResult
+        {
+            Success = true,
+            SummaryEn = "Start Menu, Taskbar, SearchHost, and Explorer refreshed cleanly.",
+            SummaryKh = "បានបិទបើកដំណើរការ Start Menu, Taskbar និង Explorer ឱ្យដើររលូនឡើងវិញរួចរាល់!",
+            OutputLog = output
+        };
+    }
+
+    private static async Task<ActionExecutionResult> SetNetworkIsolationAsync(bool isolate, CancellationToken ct)
+    {
+        string ps = isolate
+            ? """
+              $nics = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -ne 'Disabled' })
+              if ($nics.Count -eq 0) { $nics = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -notmatch 'Loopback|Virtual|VPN' -and $_.Status -ne 'Disabled' }) }
+              foreach ($n in $nics) {
+                  Disable-NetAdapter -Name $n.Name -Confirm:$false -ErrorAction SilentlyContinue
+                  Write-Output "ISOLATED (Disabled): $($n.Name) [$($n.InterfaceDescription)]"
+              }
+              """
+            : """
+              $nics = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Disabled' })
+              foreach ($n in $nics) {
+                  Enable-NetAdapter -Name $n.Name -Confirm:$false -ErrorAction SilentlyContinue
+                  Write-Output "RESTORED (Enabled): $($n.Name) [$($n.InterfaceDescription)]"
+              }
+              """;
+
+        var (code, output, cancelled) = await CommandRunner.RunElevatedPowerShellAsync(ps, 35000, ct);
+        if (cancelled) return UacCancelledResult();
+
+        return new ActionExecutionResult
+        {
+            Success = code == 0 || !string.IsNullOrWhiteSpace(output),
+            SummaryEn = isolate
+                ? "EMERGENCY ISOLATION ACTIVE: Network adapters disabled to stop remote hacker / malware traffic. Click 'Restore Network' anytime to reconnect."
+                : "Network adapters re-enabled! Wi-Fi and Ethernet connectivity restored.",
+            SummaryKh = isolate
+                ? "បានកាត់ផ្តាច់ប្រព័ន្ធ Network បន្ទាន់រួចរាល់! ហេកឃ័រ ឬមេរោគមិនអាចបញ្ជូនទិន្នន័យចេញក្រៅបានទេ (ចុច 'ភ្ជាប់ Network ឡើងវិញ' ពេលចង់ប្រើវិញ)។"
+                : "បានបើកភ្ជាប់កាតបណ្តាញ Wi-Fi និង LAN ឱ្យដំណើរការធម្មតាឡើងវិញរួចរាល់!",
+            OutputLog = output
+        };
+    }
+
+    public static async Task<ActionExecutionResult> InstallWingetPackageAsync(string packageId, string displayName, CancellationToken ct = default)
+    {
+        var (code, output) = await CommandRunner.RunProcessAsync(
+            "winget.exe",
+            $"install --id {packageId} -e --accept-package-agreements --accept-source-agreements --disable-interactivity",
+            300000,
+            ct);
+
+        bool alreadyInstalled = output.Contains("already installed", StringComparison.OrdinalIgnoreCase) ||
+                                output.Contains("No available upgrade", StringComparison.OrdinalIgnoreCase);
+        bool ok = code == 0 || alreadyInstalled;
+
+        SafetyGuard.AppendAuditLog(new AuditEntry
+        {
+            Action = $"Winget Deploy: {displayName} ({packageId})",
+            Status = ok ? "SUCCESS" : "NOTICE",
+            Details = ok ? $"Installed/verified {displayName}" : $"Exit code {code}",
+            BackupPath = "-"
+        });
+
+        return new ActionExecutionResult
+        {
+            Success = ok,
+            SummaryEn = alreadyInstalled
+                ? $"{displayName} is already installed and up to date!"
+                : ok
+                    ? $"Successfully installed {displayName} ({packageId}) via official Microsoft Winget!"
+                    : $"Winget could not complete install for {displayName} (exit {code}). Check log output.",
+            SummaryKh = alreadyInstalled
+                ? $"កម្មវិធី {displayName} មានដំឡើងរួចហើយ និងជាកំណែថ្មីស្រាប់!"
+                : ok
+                    ? $"បានដំឡើងកម្មវិធី {displayName} ផ្លូវការតាមរយៈ Microsoft Winget ដោយជោគជ័យ!"
+                    : $"មិនអាចបញ្ចប់ការដំឡើង {displayName} បានទេ (Exit {code}) — សូមពិនិត្យអ៊ីនធឺណិត ឬសិទ្ធិ Admin។",
             OutputLog = output
         };
     }

@@ -9,15 +9,15 @@
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         SizeToContent="Height"
-        Width="540"
+        Width="550"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         ShowInTaskbar="False">
 
-    <Border Background="#111A30" BorderBrush="#334878" BorderThickness="1.5" CornerRadius="14" Padding="22" Margin="10">
+    <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1.5" CornerRadius="14" Padding="22" Margin="10">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.6" Color="#000000"/>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.42" Color="#000000"/>
         </Border.Effect>
         <Grid>
             <Grid.RowDefinitions>
@@ -30,29 +30,32 @@
 
             <!-- Header -->
             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,12">
-                <Border x:Name="IconBadge" Width="36" Height="36" CornerRadius="9" Background="#16324F" BorderBrush="#22D3EE" BorderThickness="1">
+                <Border x:Name="IconBadge" Width="36" Height="36" CornerRadius="9" Background="{DynamicResource InspectBtnBgBrush}" BorderBrush="{DynamicResource AccentCyanBrush}" BorderThickness="1">
                     <TextBlock x:Name="TxtIcon" Text="🛡️" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="TxtTitle" Text="ITS — Safe Confirmation" FontSize="15.5" FontWeight="Bold" Foreground="#FFFFFF"/>
-                    <TextBlock x:Name="TxtSubtitle" Text="Zero-Data-Loss Protection" FontSize="11.5" Foreground="{StaticResource AccentCyanBrush}"/>
+                    <TextBlock x:Name="TxtTitle" Text="ITS — Safe Confirmation" FontSize="15.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock x:Name="TxtSubtitle" Text="Zero-Data-Loss Protection" FontSize="11.5" Foreground="{DynamicResource AccentCyanBrush}"/>
                 </StackPanel>
             </StackPanel>
 
-            <!-- Body Message -->
-            <TextBlock x:Name="TxtBody" Grid.Row="1" Text="" FontSize="13.5" LineHeight="22"
-                       Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+            <!-- Mouse-Selectable Body Message -->
+            <TextBox x:Name="TxtBody" Grid.Row="1" Text="" FontSize="13.5"
+                     Style="{StaticResource SelectableTextStyle}"
+                     Foreground="{DynamicResource TextPrimaryBrush}"/>
 
             <!-- Safety Pill -->
-            <Border x:Name="SafetyBox" Grid.Row="2" Background="#0F2925" BorderBrush="#10B981" BorderThickness="1"
+            <Border x:Name="SafetyBox" Grid.Row="2" Background="{DynamicResource ShieldCardBgBrush}" BorderBrush="#10B981" BorderThickness="1"
                     CornerRadius="8" Padding="11,8" Margin="0,12,0,0" Visibility="Collapsed">
-                <TextBlock x:Name="TxtSafety" Text="" FontSize="12.5" LineHeight="20" Foreground="#6EE7B7" TextWrapping="Wrap"/>
+                <TextBox x:Name="TxtSafety" Text="" FontSize="12.5" Style="{StaticResource SelectableTextStyle}"
+                         Foreground="{DynamicResource AccentMintBrush}"/>
             </Border>
 
             <!-- Optional Output Log -->
             <TextBox x:Name="TxtDetails" Grid.Row="3" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                      MaxHeight="170" Margin="0,12,0,0" Padding="10" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
-                     Background="#0B1020" Foreground="#A5F3FC" BorderBrush="#263458" BorderThickness="1" Visibility="Collapsed"/>
+                     Background="{DynamicResource BgCodeBrush}" Foreground="{DynamicResource CodeTextBrush}"
+                     BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Visibility="Collapsed"/>
 
             <!-- Buttons -->
             <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">

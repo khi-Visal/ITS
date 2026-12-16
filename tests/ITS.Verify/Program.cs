@@ -33,8 +33,8 @@ Assert(SafetyGuard.IsPathSafeForTempCleanup(tempFile), "SafetyGuard allows %TEMP
 Assert(SafetyGuard.IsPathSafeForTempCleanup(prefetchFile), "SafetyGuard allows Prefetch .pf files");
 Assert(!SafetyGuard.IsPathSafeForTempCleanup(prefetchLayout), "SafetyGuard protects Prefetch Layout.ini");
 
-// 2. RepairEngine catalog checks (43 guarded actions including Workplace & AI-Era Cyber tools)
-Assert(RepairEngine.Catalog.Count == 43, $"RepairEngine catalog count: {RepairEngine.Catalog.Count}");
+// 2. RepairEngine catalog checks (52 guarded actions including 2026-2027 Workplace & AI-Era Cyber tools)
+Assert(RepairEngine.Catalog.Count == 52, $"RepairEngine catalog count: {RepairEngine.Catalog.Count}");
 Assert(RepairEngine.FindById("clean-prefetch") != null, "clean-prefetch present");
 Assert(RepairEngine.FindById("chkdsk-scan") != null, "chkdsk-scan present");
 Assert(RepairEngine.FindById("run-cleanmgr") != null, "cleanmgr present");
@@ -57,6 +57,15 @@ Assert(RepairEngine.FindById("disable-fast-startup") != null, "disable-fast-star
 Assert(RepairEngine.FindById("show-file-extensions") != null, "show-file-extensions present");
 Assert(RepairEngine.FindById("harden-ai-anti-hack") != null, "harden-ai-anti-hack present");
 Assert(RepairEngine.FindById("scrub-clipboard-secrets") != null, "scrub-clipboard-secrets present");
+Assert(RepairEngine.FindById("fix-vcruntime-dll") != null, "fix-vcruntime-dll present");
+Assert(RepairEngine.FindById("fix-camera-mic") != null, "fix-camera-mic present");
+Assert(RepairEngine.FindById("reset-winhttp-proxy") != null, "reset-winhttp-proxy present");
+Assert(RepairEngine.FindById("open-credential-mgr") != null, "open-credential-mgr present");
+Assert(RepairEngine.FindById("fix-defender-ui") != null, "fix-defender-ui present");
+Assert(RepairEngine.FindById("fix-taskbar-start") != null, "fix-taskbar-start present");
+Assert(RepairEngine.FindById("reset-wlan-autoconfig") != null, "reset-wlan-autoconfig present");
+Assert(RepairEngine.FindById("emergency-net-isolate") != null, "emergency-net-isolate present");
+Assert(RepairEngine.FindById("emergency-net-restore") != null, "emergency-net-restore present");
 Assert(RepairEngine.Catalog.All(a => !string.IsNullOrWhiteSpace(a.TitleKh) && !string.IsNullOrWhiteSpace(a.SafetyGuaranteeKh)),
     "All repair actions have Khmer localization & safety guarantees");
 
@@ -116,10 +125,17 @@ string dnsResText = await NetworkAdminEngine.RunDnsLookupAsync("google.com", "A"
 Assert(!string.IsNullOrWhiteSpace(dnsResText) && dnsResText.Contains("google.com", StringComparison.OrdinalIgnoreCase),
     "DNS Lookup resolves google.com");
 
-// 8. CctvEngine checks
-var cctvCalc = CctvEngine.CalculateStorage(8, "1080p (2MP)", "H.265", 25, 30, 100);
-Assert(cctvCalc.PerCameraMbps == 1.65 && cctvCalc.TotalBandwidthMbps == 13.2 && cctvCalc.TotalStorageTb > 4.0,
-    $"CCTV Storage calculator: 8x1080p H.265 30d = {cctvCalc.TotalBandwidthMbps} Mbps / {cctvCalc.TotalStorageTb} TB");
+// 8. CctvEngine 4-calculator engineering checks (Storage/RAID TiB, Lens/DORI, 12V Voltage Drop & UPS)
+var cctvCalc = CctvEngine.CalculateStorage(8, "1080p (2MP)", "H.265", 25, 30, 100, "RAID 5");
+Assert(cctvCalc.PerCameraMbps == 1.65 && cctvCalc.TotalBandwidthMbps == 13.2 && cctvCalc.TotalStorageTb > 4.0 && cctvCalc.FormattedTiB > 3.5 && cctvCalc.RaidRawRequiredTb > cctvCalc.TotalStorageTb,
+    $"CCTV Storage & RAID 5 calculator: 8x1080p H.265 30d = {cctvCalc.TotalBandwidthMbps} Mbps / {cctvCalc.TotalStorageTb} TB ({cctvCalc.FormattedTiB} TiB, RAID5={cctvCalc.RaidRawRequiredTb} TB)");
+var lensCalc = CctvEngine.CalculateLensAndDori("1/2.8\"", "2K (4MP)", 6.0, 10.0);
+Assert(lensCalc.HorizontalFovDeg is > 40 and < 55 && lensCalc.PixelsPerMeterAtTarget >= 250 && lensCalc.PassesRecognition,
+    $"CCTV Lens & DORI calculator: 4MP 6mm @ 10m -> HFoV={lensCalc.HorizontalFovDeg} deg, PPM={lensCalc.PixelsPerMeterAtTarget}, Identify={lensCalc.IdentifyDistanceM}m");
+var dcGood = CctvEngine.CalculateDcPowerAndUps(8, 0.6, 30, "Power 2x0.75mm² (18AWG)", 1000);
+var dcDrop = CctvEngine.CalculateDcPowerAndUps(4, 1.0, 45, "Cat5e 1-Pair (24AWG)", 650);
+Assert(dcGood.VoltageOk && dcGood.RecommendedPsuAmps >= 10 && dcGood.EstimatedUpsMinutes > 20 && !dcDrop.VoltageOk,
+    $"CCTV 12V Voltage Drop & UPS calculator: 18AWG@30m={dcGood.VoltageAtCamera}V (OK, PSU={dcGood.RecommendedPsuAmps}A, UPS={dcGood.EstimatedUpsMinutes}m) vs 24AWG@45m={dcDrop.VoltageAtCamera}V (Drop alert)");
 string rtspTpl = CctvEngine.GenerateRtspUrls("Hikvision", "192.168.1.64", 554, "admin");
 Assert(rtspTpl.Contains("Streaming/Channels/101"), "CCTV RTSP URL template generates Hikvision channel 101");
 
@@ -137,6 +153,8 @@ Assert(wifiList != null, $"Saved Wi-Fi credentials check executed cleanly ({wifi
 var cyber = await CyberSecurityEngine.RunCyberAuditAsync();
 Assert(cyber.CyberScore is >= 10 and <= 100 && cyber.Checks.Count >= 3,
     $"CyberSecurityEngine 8-vector audit: Score={cyber.CyberScore}/100, Checks={cyber.Checks.Count}, Outbound={cyber.ExternalConnections.Count}, Ext={cyber.BrowserExtensions.Count}");
+Assert(cyber.BrowserExtensions.All(e => e.ManageUrl.Contains("://extensions/?id=") && Directory.Exists(e.FolderPath)),
+    $"All {cyber.BrowserExtensions.Count} Browser Extensions resolve valid Profile, ManageUrl & FolderPath");
 
 string cmdExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe");
 var cmdInspect = await CyberSecurityEngine.InspectSuspectFileAsync(cmdExe);

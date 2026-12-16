@@ -208,8 +208,9 @@ public static class CyberSecurityEngine
                 Severity = IssueSeverity.Warning,
                 TitleEn = $"{report.HighRiskExtensionsCount} Browser Extension(s) Hold Broad Cookie / All-Site Permissions",
                 TitleKh = $"រកឃើញ Browser Extension ចំនួន {report.HighRiskExtensionsCount} មានសិទ្ធិអាន Cookies / គ្រប់វេបសាយ",
-                DetailEn = $"Review '{topExt.Name}' ({topExt.Browser}) — remove any unfamiliar AI/VPN/Downloader extensions to prevent session token theft.",
-                DetailKh = $"សូមពិនិត្យ '{topExt.Name}' ({topExt.Browser}) — គួរលុប Extension ប្លែកៗ (ដូចជា Fake AI/Downloader) ដើម្បីការពារការលួចគណនី Facebook/Gmail។"
+                DetailEn = $"Top item: '{topExt.Name}' in {topExt.Browser} ({topExt.ProfileName}) — remove unfamiliar AI/VPN/Cookie extensions.",
+                DetailKh = $"ឧទាហរណ៍៖ '{topExt.Name}' ក្នុង {topExt.Browser} (Profile: {topExt.ProfileName}) — ចុចបើកទីតាំងដើម្បីពិនិត្យ ឬលុបចេញប្រសិនបើមិនស្គាល់។",
+                FixActionId = "nav:ext-top"
             });
         }
 
@@ -224,7 +225,8 @@ public static class CyberSecurityEngine
                 TitleEn = $"Active Remote Access Software Detected: {tools}",
                 TitleKh = $"កំពុងមានកម្មវិធីបញ្ជាពីចម្ងាយបើកដំណើរការ៖ {tools}",
                 DetailEn = "Confirm only authorized IT Support owns these remote tools (scammers often leave AnyDesk/RustDesk unattended access).",
-                DetailKh = "សូមបញ្ជាក់ថាកម្មវិធី Remote នេះជាការអនុញ្ញាតរបស់ IT ក្រុមហ៊ុន (ជនឆបោកច្រើនលួចដាក់ Unattended Password ទុកចូលម៉ាស៊ីន)។"
+                DetailKh = "សូមបញ្ជាក់ថាកម្មវិធី Remote នេះជាការអនុញ្ញាតរបស់ IT (ចុចពិនិត្យដំណើរការដើម្បីមើលទីតាំង ឬបិទចោល)។",
+                FixActionId = "nav:hogs"
             });
         }
 
@@ -276,7 +278,8 @@ public static class CyberSecurityEngine
                 TitleEn = $"Startup Folder / Task Persistence Items Found ({startupFiles.Count + suspiciousTasks.Count})",
                 TitleKh = $"រកឃើញកម្មវិធីក្នុង Startup Folder / Scheduled Tasks ({startupFiles.Count + suspiciousTasks.Count})",
                 DetailEn = combined,
-                DetailKh = combined
+                DetailKh = combined,
+                FixActionId = "nav:persistence"
             });
         }
 
@@ -432,26 +435,47 @@ public static class CyberSecurityEngine
     {
         List<BrowserExtensionRiskInfo> results = [];
         string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string roamingApp = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         if (string.IsNullOrWhiteSpace(localApp)) return results;
 
-        (string Browser, string UserDataDir)[] browsers =
+        (string Browser, string Scheme, string UserDataDir)[] browsers =
         [
-            ("Chrome", Path.Combine(localApp, @"Google\Chrome\User Data")),
-            ("Edge", Path.Combine(localApp, @"Microsoft\Edge\User Data")),
-            ("Brave", Path.Combine(localApp, @"BraveSoftware\Brave-Browser\User Data"))
+            ("Chrome", "chrome", Path.Combine(localApp, @"Google\Chrome\User Data")),
+            ("Edge", "edge", Path.Combine(localApp, @"Microsoft\Edge\User Data")),
+            ("Brave", "brave", Path.Combine(localApp, @"BraveSoftware\Brave-Browser\User Data")),
+            ("Vivaldi", "vivaldi", Path.Combine(localApp, @"Vivaldi\User Data")),
+            ("Opera", "opera", Path.Combine(roamingApp, @"Opera Software\Opera Stable"))
         ];
 
-        string[] profiles = ["Default", "Profile 1", "Profile 2"];
         HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (browser, userData) in browsers)
+        foreach (var (browser, scheme, userData) in browsers)
         {
             if (!Directory.Exists(userData)) continue;
-            foreach (string prof in profiles)
-            {
-                string extRoot = Path.Combine(userData, prof, "Extensions");
-                if (!Directory.Exists(extRoot)) continue;
 
+            List<(string ProfileLabel, string ExtRoot)> extRoots = [];
+            string directExt = Path.Combine(userData, "Extensions");
+            if (Directory.Exists(directExt))
+                extRoots.Add(("Default", directExt));
+
+            string defaultExt = Path.Combine(userData, "Default", "Extensions");
+            if (Directory.Exists(defaultExt))
+                extRoots.Add(("Default", defaultExt));
+
+            try
+            {
+                foreach (string profDir in Directory.EnumerateDirectories(userData, "Profile *"))
+                {
+                    string pName = Path.GetFileName(profDir);
+                    string pExt = Path.Combine(profDir, "Extensions");
+                    if (Directory.Exists(pExt))
+                        extRoots.Add((pName, pExt));
+                }
+            }
+            catch { }
+
+            foreach (var (prof, extRoot) in extRoots)
+            {
                 try
                 {
                     foreach (string extDir in Directory.EnumerateDirectories(extRoot))
@@ -459,7 +483,7 @@ public static class CyberSecurityEngine
                         string extId = Path.GetFileName(extDir);
                         if (string.IsNullOrWhiteSpace(extId) || extId.Equals("Temp", StringComparison.OrdinalIgnoreCase))
                             continue;
-                        if (!seen.Add($"{browser}:{extId}"))
+                        if (!seen.Add($"{browser}:{prof}:{extId}"))
                             continue;
 
                         string? verDir = Directory.EnumerateDirectories(extDir)
@@ -470,7 +494,7 @@ public static class CyberSecurityEngine
                         string manifestPath = Path.Combine(verDir, "manifest.json");
                         if (!File.Exists(manifestPath)) continue;
 
-                        var parsed = ParseExtensionManifest(browser, extId, verDir, manifestPath);
+                        var parsed = ParseExtensionManifest(browser, scheme, prof, extId, verDir, manifestPath);
                         if (parsed != null) results.Add(parsed);
                     }
                 }
@@ -482,11 +506,77 @@ public static class CyberSecurityEngine
             .OrderByDescending(e => e.IsHighRisk)
             .ThenBy(e => e.Browser)
             .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(50)
+            .Take(60)
             .ToList();
     }
 
-    private static BrowserExtensionRiskInfo? ParseExtensionManifest(string browser, string extId, string verDir, string manifestPath)
+    public static bool TryLaunchBrowserExtensionManager(BrowserExtensionRiskInfo ext, out string statusMessage)
+    {
+        string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string prog = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        string prog86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+
+        string[] candidates = ext.Browser switch
+        {
+            "Chrome" =>
+            [
+                Path.Combine(prog, @"Google\Chrome\Application\chrome.exe"),
+                Path.Combine(prog86, @"Google\Chrome\Application\chrome.exe"),
+                Path.Combine(localApp, @"Google\Chrome\Application\chrome.exe")
+            ],
+            "Edge" =>
+            [
+                Path.Combine(prog86, @"Microsoft\Edge\Application\msedge.exe"),
+                Path.Combine(prog, @"Microsoft\Edge\Application\msedge.exe")
+            ],
+            "Brave" =>
+            [
+                Path.Combine(prog, @"BraveSoftware\Brave-Browser\Application\brave.exe"),
+                Path.Combine(prog86, @"BraveSoftware\Brave-Browser\Application\brave.exe"),
+                Path.Combine(localApp, @"BraveSoftware\Brave-Browser\Application\brave.exe")
+            ],
+            "Vivaldi" =>
+            [
+                Path.Combine(localApp, @"Vivaldi\Application\vivaldi.exe"),
+                Path.Combine(prog, @"Vivaldi\Application\vivaldi.exe")
+            ],
+            "Opera" =>
+            [
+                Path.Combine(localApp, @"Programs\Opera\opera.exe"),
+                Path.Combine(prog, @"Opera\opera.exe")
+            ],
+            _ => []
+        };
+
+        string? exe = candidates.FirstOrDefault(File.Exists);
+        if (exe != null)
+        {
+            try
+            {
+                string profArg = !string.IsNullOrWhiteSpace(ext.ProfileName) && ext.Browser != "Opera"
+                    ? $"--profile-directory=\"{ext.ProfileName}\" "
+                    : "";
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = exe,
+                    Arguments = $"{profArg}\"{ext.ManageUrl}\"",
+                    UseShellExecute = true
+                });
+                statusMessage = L.T(
+                    $"Opened {ext.Browser} ({ext.ProfileName}) & copied {ext.ManageUrl} to clipboard (press Ctrl+L then Ctrl+V if browser opens new tab).",
+                    $"បានបើក {ext.Browser} ({ext.ProfileName}) និងចម្លងអាសយដ្ឋាន {ext.ManageUrl} ទុករួចរាល់ (បើមិនលោតចំ គ្រាន់តែចុច Ctrl+L រួច Paste Ctrl+V)។");
+                return true;
+            }
+            catch { }
+        }
+
+        statusMessage = L.T(
+            $"Copied {ext.ManageUrl} — open {ext.Browser} and paste it into the address bar.",
+            $"បានចម្លង {ext.ManageUrl} — សូមបើក {ext.Browser} រួច Paste លើរបារអាសយដ្ឋាន។");
+        return false;
+    }
+
+    private static BrowserExtensionRiskInfo? ParseExtensionManifest(string browser, string scheme, string profileName, string extId, string verDir, string manifestPath)
     {
         try
         {
@@ -519,9 +609,12 @@ public static class CyberSecurityEngine
             return new BrowserExtensionRiskInfo
             {
                 Browser = browser,
+                ProfileName = profileName,
                 ExtensionId = extId,
                 Name = name,
                 Version = version,
+                FolderPath = verDir,
+                ManageUrl = $"{scheme}://extensions/?id={extId}",
                 PermissionsSummary = summary,
                 IsHighRisk = highRisk,
                 RiskNoteEn = highRisk ? "Can read login cookies across websites" : "Standard permissions",
