@@ -64,6 +64,11 @@ public static class SafetyGuard
                 Path.GetFileName(full).Equals("Layout.ini", StringComparison.OrdinalIgnoreCase))
                 return false;
 
+            // Keep .NET single-file runtime extraction cache (%TEMP%\.net\ITS) intact so ITS launches instantaneously
+            string dotnetSelfExtract = Path.Combine(userTemp, ".net", "ITS");
+            if (IsSameOrUnder(full, dotnetSelfExtract))
+                return false;
+
             // Never follow junctions/symlinks outside temp
             if (File.Exists(full) || Directory.Exists(full))
             {

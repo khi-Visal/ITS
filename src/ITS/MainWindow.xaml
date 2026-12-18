@@ -1,7 +1,7 @@
 <Window x:Class="ITS.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ITS PRO v5.3 — 2026-2027 Real-Time Live Telemetry, Smart Guided IT Support &amp; Cyber Anti-Hack Suite"
+        Title="ITS PRO v5.4 — 2026-2027 Ultra-Fast Native Win32 IT Engineering, Ookla/MPTC SpeedTest &amp; Cyber Anti-Hack Suite"
         Icon="Assets/its.ico"
         FontFamily="{StaticResource AppFont}"
         TextOptions.TextFormattingMode="Ideal"
@@ -36,7 +36,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="ITS PRO" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                             <Border Background="{StaticResource CyberGradientBrush}" CornerRadius="5" Padding="6,1.5" Margin="7,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="v5.3 LIVE" FontSize="9.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <TextBlock Text="v5.4 TURBO" FontSize="9.5" FontWeight="Bold" Foreground="#FFFFFF"/>
                             </Border>
                         </StackPanel>
                         <TextBlock x:Name="TxtBrandSub" Text="2026-2027 Smart IT &amp; Cyber Suite" FontSize="11.5" Foreground="{DynamicResource AccentCyanBrush}"/>
@@ -382,46 +382,37 @@
                             </Border>
                         </Grid>
 
-                        <!-- Daily Workplace & Cyber Defense 1-Click Bar -->
-                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="13,10">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="LblQuickHubTitle" Text="⚡ DAILY &amp; CYBER HUB:" FontSize="11.5" FontWeight="Bold"
-                                           Foreground="{DynamicResource AccentCyanBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <Button x:Name="BtnHubCyber" Content="🛡️ AI Anti-Hack Scan" Style="{StaticResource CyberButtonStyle}" Padding="11,6" Margin="0,2,6,2" Click="BtnJumpCyber_Click"/>
-                                    <Button x:Name="BtnHubPrinterRpc" Content="🖨️ Fix Printer 0x11b" Style="{StaticResource SafeButtonStyle}" Padding="10,6" Margin="0,2,6,2" Tag="fix-network-printer-rpc" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnHubWifi" Content="📶 Wi-Fi Passwords" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,2,6,2" Click="BtnJumpWifi_Click"/>
-                                    <Button x:Name="BtnHubSlowPc" Content="🔥 Slow PC Hogs" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,2,6,2" Click="BtnJumpHogs_Click"/>
-                                    <Button x:Name="BtnHubOneDrive" Content="☁️ Reset OneDrive" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,2,6,2" Tag="reset-onedrive" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnHubClipScrub" Content="⚡ Scrub Clipboard" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,2,6,2" Tag="scrub-clipboard-secrets" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnHubSpeed" Content="🚀 Speed Test" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" Margin="0,2,0,2" Click="BtnJumpSpeed_Click"/>
-                                </WrapPanel>
-                            </Grid>
+                        <!-- Daily Workplace & Cyber Defense Clean 2x4 Uniform Quick-Action Grid -->
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14,11">
+                            <StackPanel>
+                                <TextBlock x:Name="LblQuickHubTitle" Text="⚡ DAILY WORKPLACE &amp; CYBER QUICK ACTIONS" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentCyanBrush}" Margin="2,0,0,7"/>
+                                <UniformGrid Columns="4">
+                                    <Button x:Name="BtnHubCyber" Content="🛡️ AI Anti-Hack Scan" Style="{StaticResource CyberButtonStyle}" Height="36" Margin="0,0,6,6" Click="BtnJumpCyber_Click"/>
+                                    <Button x:Name="BtnHubPrinterRpc" Content="🖨️ Fix Printer 0x11b" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,6,6" Tag="fix-network-printer-rpc" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnHubWifi" Content="📶 Wi-Fi Passwords" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Click="BtnJumpWifi_Click"/>
+                                    <Button x:Name="BtnHubSlowPc" Content="🔥 Live CPU/RAM Hogs" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,0,6" Click="BtnJumpHogs_Click"/>
+                                    <Button x:Name="BtnHubSpeed" Content="🚀 Speed Test (MPTC)" Style="{StaticResource InspectActionButtonStyle}" Height="36" Margin="0,0,6,0" Click="BtnJumpSpeed_Click"/>
+                                    <Button x:Name="BtnHubUpdater" Content="🔄 Check App Updates" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,6,0" Click="BtnScanOutdatedApps_Click"/>
+                                    <Button x:Name="BtnHubOneDrive" Content="☁️ Reset OneDrive" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="reset-onedrive" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnHubClipScrub" Content="⚡ Scrub Clipboard" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,0,0" Tag="scrub-clipboard-secrets" Click="BtnExecuteFixTag_Click"/>
+                                </UniformGrid>
+                            </StackPanel>
                         </Border>
 
-                        <!-- NEW: 2026-2027 Smart Symptom Root-Cause Triage Co-Pilot -->
-                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="13,10" BorderBrush="{DynamicResource AccentIndigoBrush}">
+                        <!-- 2026-2027 Smart Symptom Root-Cause Triage Co-Pilot (Clean 2x3 Uniform Grid) -->
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="14,11" BorderBrush="{DynamicResource AccentIndigoBrush}">
                             <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="LblSmartTriageTitle" Text="🎯 SMART TRIAGE 2026:" FontSize="11.5" FontWeight="Bold"
-                                               Foreground="{DynamicResource AccentPurpleTextBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <Button x:Name="BtnSymSlow" Content="🐢 PC Slow / Freeze" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" Margin="0,2,6,2" Tag="slow" Click="BtnSymptomTriage_Click"/>
-                                        <Button x:Name="BtnSymNet" Content="🌐 No Internet / Wi-Fi" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" Margin="0,2,6,2" Tag="net" Click="BtnSymptomTriage_Click"/>
-                                        <Button x:Name="BtnSymPrint" Content="🖨️ Printer / LAN Share" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" Margin="0,2,6,2" Tag="print" Click="BtnSymptomTriage_Click"/>
-                                        <Button x:Name="BtnSymHack" Content="🚨 Hack / Account Theft" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" Margin="0,2,6,2" Tag="hack" Click="BtnSymptomTriage_Click"/>
-                                        <Button x:Name="BtnSymMedia" Content="🎥 Audio / Mic / Cam" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" Margin="0,2,6,2" Tag="media" Click="BtnSymptomTriage_Click"/>
-                                        <Button x:Name="BtnSymCrash" Content="💥 Blue Screen / Reboot" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" Margin="0,2,0,2" Tag="crash" Click="BtnSymptomTriage_Click"/>
-                                    </WrapPanel>
-                                </Grid>
+                                <TextBlock x:Name="LblSmartTriageTitle" Text="🎯 SMART SYMPTOM ROOT-CAUSE TRIAGE (1-CLICK DIAGNOSE)" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentPurpleTextBrush}" Margin="2,0,0,7"/>
+                                <UniformGrid Columns="3">
+                                    <Button x:Name="BtnSymSlow" Content="🐢 PC Slow / Freeze" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,6,6" Tag="slow" Click="BtnSymptomTriage_Click"/>
+                                    <Button x:Name="BtnSymNet" Content="🌐 No Internet / Wi-Fi" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,6,6" Tag="net" Click="BtnSymptomTriage_Click"/>
+                                    <Button x:Name="BtnSymPrint" Content="🖨️ Printer / LAN Share" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,0,6" Tag="print" Click="BtnSymptomTriage_Click"/>
+                                    <Button x:Name="BtnSymHack" Content="🚨 Hack / Account Theft" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,6,0" Tag="hack" Click="BtnSymptomTriage_Click"/>
+                                    <Button x:Name="BtnSymMedia" Content="🎥 Audio / Mic / Cam" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,6,0" Tag="media" Click="BtnSymptomTriage_Click"/>
+                                    <Button x:Name="BtnSymCrash" Content="💥 Blue Screen / Reboot" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,0,0" Tag="crash" Click="BtnSymptomTriage_Click"/>
+                                </UniformGrid>
 
                                 <Border x:Name="BorderSymptomVerdict" Background="{DynamicResource SolutionBoxBgBrush}" BorderBrush="{DynamicResource SolutionBoxBorderBrush}"
                                         BorderThickness="1" CornerRadius="9" Padding="12,10" Margin="0,9,0,0" Visibility="Collapsed">
@@ -603,26 +594,40 @@
                             <Button x:Name="BtnRefreshDesktop" Content="🔄 Refresh Desktop Info" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right" Click="BtnRefreshDesktop_Click"/>
                         </Grid>
 
-                        <!-- Desktop Quick Engineering Actions -->
-                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
-                            <WrapPanel>
-                                <Button x:Name="BtnDeskPrinterRpc" Content="🖨️ Fix Shared Printer 0x11b" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="fix-network-printer-rpc" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskSpooler" Content="🖨️ Clear Print Spooler" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="fix-spooler" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskVcRedist" Content="⚡ Fix VCRUNTIME140.dll" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="fix-vcruntime-dll" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskCamMic" Content="🎥 Fix Camera &amp; Mic" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="fix-camera-mic" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskTaskbar" Content="🖥️ Fix Start/Taskbar" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="fix-taskbar-start" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskCredMgr" Content="🔑 Credential Mgr" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="open-credential-mgr" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskTeams" Content="💬 Clear Teams Cache" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="clear-teams-cache" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskOutlook" Content="📧 Clear Outlook RoamCache" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="clear-outlook-cache" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskOneDrive" Content="☁️ Reset OneDrive" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="reset-onedrive" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskBrowserCache" Content="🌐 Clean Web/ERP Cache" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="clear-browser-cache-safe" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskClipboard" Content="📋 Fix Copy/Paste &amp; RDP" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="fix-clipboard-rdp" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskUsbUnlock" Content="🔌 Unlock USB Write" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="unblock-usb-write" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskSmbClear" Content="📂 Clear SMB Login" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="clear-smb-sessions" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskGpo" Content="🏢 gpupdate /force" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="gpupdate-force" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskBattery" Content="🔋 Battery Report" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="battery-report" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnDeskStore" Content="🏬 Reset MS Store" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="reset-store-cache" Click="BtnExecuteFixTag_Click"/>
-                            </WrapPanel>
+                        <!-- Desktop Quick Engineering Actions (Organized into 3 Categorized 4-Column Grids for Instant Visual Lookup!) -->
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="14,12">
+                            <StackPanel>
+                                <!-- Group 1: Printers & Network Shares -->
+                                <TextBlock x:Name="LblDeskGrpPrint" Text="🖨️ PRINTERS &amp; OFFICE NETWORK SHARES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" Margin="2,0,0,6"/>
+                                <UniformGrid Columns="4" Margin="0,0,0,10">
+                                    <Button x:Name="BtnDeskPrinterRpc" Content="🖨️ Fix Shared Printer 0x11b" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,6,0" Tag="fix-network-printer-rpc" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskSpooler" Content="🖨️ Clear Print Spooler" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="fix-spooler" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskSmbClear" Content="📂 Clear SMB Login" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="clear-smb-sessions" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskCredMgr" Content="🔑 Credential Mgr" Style="{StaticResource SecondaryButtonStyle}" Height="36" Tag="open-credential-mgr" Click="BtnExecuteFixTag_Click"/>
+                                </UniformGrid>
+
+                                <!-- Group 2: Windows UI, DLLs & Office App Caches -->
+                                <TextBlock x:Name="LblDeskGrpApps" Text="💼 WINDOWS UI, DLL RUNTIME &amp; OFFICE APP FIXES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentMintBrush}" Margin="2,0,0,6"/>
+                                <UniformGrid Columns="4" Margin="0,0,0,4">
+                                    <Button x:Name="BtnDeskTaskbar" Content="🖥️ Fix Start/Taskbar" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,6,6" Tag="fix-taskbar-start" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskClipboard" Content="📋 Fix Copy/Paste &amp; RDP" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="fix-clipboard-rdp" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskVcRedist" Content="⚡ Fix VCRUNTIME140.dll" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,6,6" Tag="fix-vcruntime-dll" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskStore" Content="🏬 Reset MS Store" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,0,6" Tag="reset-store-cache" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskOneDrive" Content="☁️ Reset OneDrive" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,6,6" Tag="reset-onedrive" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskTeams" Content="💬 Clear Teams Cache" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,6,6" Tag="clear-teams-cache" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskOutlook" Content="📧 Clear Outlook RoamCache" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,6,6" Tag="clear-outlook-cache" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskBrowserCache" Content="🌐 Clean Web/ERP Cache" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,0,6" Tag="clear-browser-cache-safe" Click="BtnExecuteFixTag_Click"/>
+                                </UniformGrid>
+
+                                <!-- Group 3: Hardware, USB & Domain GPO -->
+                                <TextBlock x:Name="LblDeskGrpHw" Text="🔌 HARDWARE, USB &amp; ENTERPRISE POLICY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentPurpleTextBrush}" Margin="2,4,0,6"/>
+                                <UniformGrid Columns="4">
+                                    <Button x:Name="BtnDeskCamMic" Content="🎥 Fix Camera &amp; Mic" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="fix-camera-mic" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskUsbUnlock" Content="🔌 Unlock USB Write" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="unblock-usb-write" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskGpo" Content="🏢 gpupdate /force" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="gpupdate-force" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnDeskBattery" Content="🔋 Battery Report" Style="{StaticResource SecondaryButtonStyle}" Height="36" Tag="battery-report" Click="BtnExecuteFixTag_Click"/>
+                                </UniformGrid>
+                            </StackPanel>
                         </Border>
 
                         <!-- Workplace Live Tools: Top CPU/RAM Hogs (TRUE 1.5s LIVE CPU % + RAM + PATH!) & Saved Wi-Fi Passwords -->
@@ -946,7 +951,7 @@
                             </Border>
                         </Grid>
 
-                        <!-- Built-In Internet Speed Test Card -->
+                        <!-- Built-In World-Standard Ookla / MPTC Multi-Stream Internet Speed Test Card -->
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" BorderBrush="#2563EB">
                             <Grid>
                                 <Grid.RowDefinitions>
@@ -954,12 +959,26 @@
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
                                 <Grid>
-                                    <StackPanel>
-                                        <TextBlock x:Name="LblSpeedTitle" Text="🚀 Internet Speed &amp; ISP Test" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}"/>
-                                        <TextBlock x:Name="TxtSpeedStatus" Text="Steady-state Download/Upload Mbps, Ping latency, Jitter, Public IP &amp; ISP." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock x:Name="LblSpeedTitle" Text="🚀 Internet Speed &amp; ISP Test (Ookla / MPTC Multi-Stream)" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" VerticalAlignment="Center"/>
+                                            <Border Background="{DynamicResource InspectBtnBgBrush}" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="5" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtSpeedServerBadge" Text="Server: Auto Optimal Local (8x TCP)" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentCyanBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock x:Name="TxtSpeedStatus" Text="8-Stream HTTP/1.1 parallel TCP + Trimmed-Mean matching Speedtest.net &amp; MPTC SpeedTest." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
                                     </StackPanel>
-                                    <Button x:Name="BtnRunSpeedTest" Content="⚡ Check Internet Speed" Style="{StaticResource PrimaryButtonStyle}"
-                                            HorizontalAlignment="Right" VerticalAlignment="Center" Click="BtnRunSpeedTest_Click"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ComboBox x:Name="CmbSpeedMode" Width="215" SelectedIndex="0" Margin="0,0,8,0" Padding="8,6">
+                                            <ComboBoxItem x:Name="CbiSpeedLocal" Content="⚡ Local Server (Speedtest / MPTC)"/>
+                                            <ComboBoxItem x:Name="CbiSpeedGlobal" Content="🌍 International CDN (Global)"/>
+                                        </ComboBox>
+                                        <Button x:Name="BtnRunSpeedTest" Content="⚡ Check Internet Speed" Style="{StaticResource PrimaryButtonStyle}" Click="BtnRunSpeedTest_Click"/>
+                                    </StackPanel>
                                 </Grid>
 
                                 <Grid Grid.Row="1" Margin="0,12,0,0">
@@ -1024,18 +1043,18 @@
                                     <TextBox x:Name="TxtPingResult" Text="" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource AccentCyanBrush}" Style="{StaticResource SelectableTextStyle}" TextWrapping="NoWrap"/>
                                 </Grid>
 
-                                <WrapPanel Margin="0,0,0,8">
-                                    <Button x:Name="BtnNetFlushDns" Content="Flush DNS" Style="{StaticResource SafeButtonStyle}" Margin="0,0,6,4" Tag="flush-dns" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnNetRenewDhcp" Content="Renew DHCP" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,4" Tag="renew-dhcp" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnNetDisableProxy" Content="Disable Proxy" Style="{StaticResource SafeButtonStyle}" Margin="0,0,6,4" Tag="disable-proxy" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnNetWinHttp" Content="Reset WinHTTP" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,4" Tag="reset-winhttp-proxy" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnNetWlanFix" Content="Fix Wi-Fi Icon" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,4" Tag="reset-wlan-autoconfig" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnNetLanShare" Content="Enable LAN Sharing" Style="{StaticResource SafeButtonStyle}" Margin="0,0,6,4" Tag="enable-lan-sharing" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnNetClearSmb" Content="Clear SMB Sessions" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,4" Tag="clear-smb-sessions" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnNetFlushArp" Content="Flush ARP" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,4" Tag="net-flush-arp" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnNetResetWinsock" Content="Reset Winsock" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,4" Tag="reset-winsock" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnShowRoutes" Content="🗺️ Route Table" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,6,4" Click="BtnShowRoutes_Click"/>
-                                </WrapPanel>
+                                <UniformGrid Columns="5" Margin="0,0,0,8">
+                                    <Button x:Name="BtnNetFlushDns" Content="Flush DNS" Style="{StaticResource SafeButtonStyle}" Height="35" Margin="0,0,6,6" Tag="flush-dns" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnNetDisableProxy" Content="Disable Proxy" Style="{StaticResource SafeButtonStyle}" Height="35" Margin="0,0,6,6" Tag="disable-proxy" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnNetWinHttp" Content="Reset WinHTTP" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,6,6" Tag="reset-winhttp-proxy" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnNetClearSmb" Content="Clear SMB Sessions" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,6,6" Tag="clear-smb-sessions" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnShowRoutes" Content="🗺️ Route Table" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,0,6" Click="BtnShowRoutes_Click"/>
+                                    <Button x:Name="BtnNetRenewDhcp" Content="Renew DHCP" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,6,0" Tag="renew-dhcp" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnNetWlanFix" Content="Fix Wi-Fi Icon" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,6,0" Tag="reset-wlan-autoconfig" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnNetLanShare" Content="Enable LAN Sharing" Style="{StaticResource SafeButtonStyle}" Height="35" Margin="0,0,6,0" Tag="enable-lan-sharing" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnNetFlushArp" Content="Flush ARP" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,6,0" Tag="net-flush-arp" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnNetResetWinsock" Content="Reset Winsock" Style="{StaticResource SecondaryButtonStyle}" Height="35" Margin="0,0,0,0" Tag="reset-winsock" Click="BtnExecuteFixTag_Click"/>
+                                </UniformGrid>
 
                                 <TextBox x:Name="TxtNetAdminOutput" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                                          Height="145" FontFamily="{StaticResource MonoFont}" FontSize="12" Background="{DynamicResource BgCodeBrush}"
@@ -1205,25 +1224,27 @@
                     <StackPanel>
                         <TextBlock x:Name="LblSoftwareHeader" Text="Software Inventory, 1-Click Winget Deployer, Services &amp; Admin Consoles" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
 
-                        <!-- Essential Windows Admin Launchers -->
+                        <!-- Essential Windows Admin Launchers (Clean 3x4 Symmetric Grid) -->
                         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock x:Name="LblAdminConsolesTitle" Text="⚙️ Essential Windows Engineering &amp; Admin Tools" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,10"/>
-                                <WrapPanel>
-                                    <Button x:Name="BtnToolDevMgmt" Content="🔌 Device Manager" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="devmgmt.msc" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolDiskMgmt" Content="💽 Disk Management" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="diskmgmt.msc" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolServices" Content="⚙️ Services (services.msc)" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="services.msc" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolEventVwr" Content="📜 Event Viewer" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="eventvwr.msc" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolTaskSchd" Content="⏱️ Task Scheduler" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="taskschd.msc" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolNcpa" Content="🌐 Network Connections" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="ncpa.cpl" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolAppwiz" Content="🗑️ Programs (appwiz.cpl)" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="appwiz.cpl" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolCredMgr" Content="🔑 Credential Manager" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="open-credential-mgr" Click="BtnExecuteFixTag_Click"/>
-                                    <Button x:Name="BtnToolPrinters" Content="🖨️ Printers" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="control printers" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolMstsc" Content="🖥️ Remote Desktop (mstsc)" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="mstsc.exe" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolResmon" Content="📊 Resource Monitor" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="resmon.exe" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolMsinfo" Content="ℹ️ System Info (msinfo32)" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="msinfo32.exe" Click="BtnLaunchTool_Click"/>
-                                    <Button x:Name="BtnToolWinget" Content="🔍 Check App Updates" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="winget-check" Click="BtnScanOutdatedApps_Click"/>
-                                </WrapPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock x:Name="LblAdminConsolesTitle" Text="⚙️ Essential Windows Engineering &amp; Admin Tools" FontSize="14.5" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <Button x:Name="BtnToolWinget" Content="🔍 Check App Updates" Style="{StaticResource SafeButtonStyle}" Padding="11,5" HorizontalAlignment="Right" Tag="winget-check" Click="BtnScanOutdatedApps_Click"/>
+                                </Grid>
+                                <UniformGrid Columns="4">
+                                    <Button x:Name="BtnToolDevMgmt" Content="🔌 Device Manager" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="devmgmt.msc" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolDiskMgmt" Content="💽 Disk Management" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="diskmgmt.msc" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolServices" Content="⚙️ Services (services.msc)" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="services.msc" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolEventVwr" Content="📜 Event Viewer" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,0,6" Tag="eventvwr.msc" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolTaskSchd" Content="⏱️ Task Scheduler" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="taskschd.msc" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolNcpa" Content="🌐 Network Connections" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="ncpa.cpl" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolAppwiz" Content="🗑️ Programs (appwiz.cpl)" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="appwiz.cpl" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolCredMgr" Content="🔑 Credential Manager" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,0,6" Tag="open-credential-mgr" Click="BtnExecuteFixTag_Click"/>
+                                    <Button x:Name="BtnToolPrinters" Content="🖨️ Printers" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="control printers" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolMstsc" Content="🖥️ Remote Desktop (mstsc)" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="mstsc.exe" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolResmon" Content="📊 Resource Monitor" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="resmon.exe" Click="BtnLaunchTool_Click"/>
+                                    <Button x:Name="BtnToolMsinfo" Content="ℹ️ System Info (msinfo32)" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,0,0" Tag="msinfo32.exe" Click="BtnLaunchTool_Click"/>
+                                </UniformGrid>
                             </StackPanel>
                         </Border>
 
@@ -1299,18 +1320,18 @@
                                 <TextBlock x:Name="LblWingetDeployTitle" Text="🚀 1-Click Official IT &amp; Office Software Quick-Installer (Microsoft Winget)" FontSize="14.5" FontWeight="Bold" Foreground="{DynamicResource AccentMintBrush}"/>
                                 <TextBlock x:Name="TxtWingetDeploySub" Text="Installs 100% genuine, digitally-signed packages directly from official vendor repositories via Microsoft Winget (no adware or fake websites)."
                                            FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,10" TextWrapping="Wrap"/>
-                                <WrapPanel>
-                                    <Button Content="⚡ VC++ Redist AIO (Fix DLL)" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="Microsoft.VCRedist.2015+.x64|Microsoft Visual C++ 2015-2022 Redist" Click="BtnInstallWingetApp_Click"/>
-                                    <Button Content="🌐 Google Chrome" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="Google.Chrome|Google Chrome" Click="BtnInstallWingetApp_Click"/>
-                                    <Button Content="🌐 Mozilla Firefox" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="Mozilla.Firefox|Mozilla Firefox" Click="BtnInstallWingetApp_Click"/>
-                                    <Button Content="📦 7-Zip" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="7zip.7zip|7-Zip Archiver" Click="BtnInstallWingetApp_Click"/>
-                                    <Button Content="🎬 VLC Media Player" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="VideoLAN.VLC|VLC Media Player" Click="BtnInstallWingetApp_Click"/>
-                                    <Button Content="💬 Telegram Desktop" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="Telegram.TelegramDesktop|Telegram Desktop" Click="BtnInstallWingetApp_Click"/>
-                                    <Button Content="🖥️ AnyDesk" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="AnyDeskSoftwareGmbH.AnyDesk|AnyDesk Remote" Click="BtnInstallWingetApp_Click"/>
-                                    <Button Content="📄 Adobe Acrobat Reader" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="Adobe.Acrobat.Reader.64-bit|Adobe Acrobat Reader (64-bit)" Click="BtnInstallWingetApp_Click"/>
-                                    <Button Content="📝 Notepad++" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="Notepad++.Notepad++|Notepad++" Click="BtnInstallWingetApp_Click"/>
-                                    <Button Content="📹 Zoom Workplace" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="Zoom.Zoom|Zoom Workplace" Click="BtnInstallWingetApp_Click"/>
-                                </WrapPanel>
+                                <UniformGrid Columns="5">
+                                    <Button Content="⚡ VC++ Redist (DLL)" Style="{StaticResource SafeButtonStyle}" Height="36" Margin="0,0,6,6" Tag="Microsoft.VCRedist.2015+.x64|Microsoft Visual C++ 2015-2022 Redist" Click="BtnInstallWingetApp_Click"/>
+                                    <Button Content="🌐 Google Chrome" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="Google.Chrome|Google Chrome" Click="BtnInstallWingetApp_Click"/>
+                                    <Button Content="🌐 Mozilla Firefox" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="Mozilla.Firefox|Mozilla Firefox" Click="BtnInstallWingetApp_Click"/>
+                                    <Button Content="📦 7-Zip" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,6" Tag="7zip.7zip|7-Zip Archiver" Click="BtnInstallWingetApp_Click"/>
+                                    <Button Content="🎬 VLC Media Player" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,0,6" Tag="VideoLAN.VLC|VLC Media Player" Click="BtnInstallWingetApp_Click"/>
+                                    <Button Content="💬 Telegram Desktop" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="Telegram.TelegramDesktop|Telegram Desktop" Click="BtnInstallWingetApp_Click"/>
+                                    <Button Content="🖥️ AnyDesk" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="AnyDeskSoftwareGmbH.AnyDesk|AnyDesk Remote" Click="BtnInstallWingetApp_Click"/>
+                                    <Button Content="📄 Acrobat Reader" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="Adobe.Acrobat.Reader.64-bit|Adobe Acrobat Reader (64-bit)" Click="BtnInstallWingetApp_Click"/>
+                                    <Button Content="📝 Notepad++" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,6,0" Tag="Notepad++.Notepad++|Notepad++" Click="BtnInstallWingetApp_Click"/>
+                                    <Button Content="📹 Zoom Workplace" Style="{StaticResource SecondaryButtonStyle}" Height="36" Margin="0,0,0,0" Tag="Zoom.Zoom|Zoom Workplace" Click="BtnInstallWingetApp_Click"/>
+                                </UniformGrid>
                             </StackPanel>
                         </Border>
 
@@ -1347,8 +1368,8 @@
                                     </Grid>
                                 </Border>
 
-                                <ItemsControl x:Name="InstalledAppsListControl">
-                                    <ItemsControl.ItemTemplate>
+                                <ListBox x:Name="InstalledAppsListControl" Style="{StaticResource VirtualizedListStyle}" MaxHeight="410">
+                                    <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource BgElevatedBrush}" CornerRadius="6" Padding="10,6" Margin="0,0,0,4">
                                                 <Grid>
@@ -1369,8 +1390,8 @@
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                             </StackPanel>
                         </Border>
 
@@ -1410,8 +1431,8 @@
                                     </Grid>
                                 </Border>
 
-                                <ItemsControl x:Name="ServicesListControl">
-                                    <ItemsControl.ItemTemplate>
+                                <ListBox x:Name="ServicesListControl" Style="{StaticResource VirtualizedListStyle}" MaxHeight="410">
+                                    <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource BgElevatedBrush}" CornerRadius="6" Padding="10,6" Margin="0,0,0,4">
                                                 <Grid>
@@ -1432,8 +1453,8 @@
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -2068,21 +2089,22 @@
                             </Border>
                         </Grid>
 
-                        <!-- 1-Click Cyber Hardening & Emergency Isolation Bar -->
-                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
-                            <WrapPanel>
-                                <Button x:Name="BtnSecAiHarden" Content="🛡️ Activate AI Anti-Hack Shield" Style="{StaticResource CyberButtonStyle}" Margin="0,0,8,6" Tag="harden-ai-anti-hack" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecShowExt" Content="👁️ Show File Extensions (.exe)" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="show-file-extensions" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecScrubClip" Content="⚡ Scrub Clipboard Passwords" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="scrub-clipboard-secrets" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecPanicCut" Content="🚨 Panic: Cut Network" Style="{StaticResource AdminActionButtonStyle}" Padding="12,8" Margin="0,0,8,6" Tag="emergency-net-isolate" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecNetRestore" Content="🌐 Restore Network" Style="{StaticResource SafeButtonStyle}" Margin="0,0,8,6" Tag="emergency-net-restore" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecDefender" Content="🔍 Defender Quick Scan" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="defender-quick-scan" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecDefenderUi" Content="🛡️ Fix Blank Defender" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="fix-defender-ui" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecFirewall" Content="🔥 Enable Firewall" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="enable-firewall" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecHosts" Content="📄 Backup &amp; Restore Hosts" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="restore-hosts" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnSecRestorePt" Content="🛡️ Create Restore Point" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Tag="create-restore-point" Click="BtnExecuteFixTag_Click"/>
-                                <Button x:Name="BtnOpenVault" Content="📂 Open ITS Backup Vault" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Click="BtnOpenVault_Click"/>
-                            </WrapPanel>
+                        <!-- 1-Click Cyber Hardening & Emergency Isolation Clean 3x4 Grid -->
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="14,12">
+                            <UniformGrid Columns="4">
+                                <Button x:Name="BtnSecAiHarden" Content="🛡️ Activate AI Anti-Hack Shield" Style="{StaticResource CyberButtonStyle}" Height="37" Margin="0,0,6,6" Tag="harden-ai-anti-hack" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecPanicCut" Content="🚨 Panic: Cut Network" Style="{StaticResource AdminActionButtonStyle}" Height="37" Margin="0,0,6,6" Tag="emergency-net-isolate" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecNetRestore" Content="🌐 Restore Network" Style="{StaticResource SafeButtonStyle}" Height="37" Margin="0,0,6,6" Tag="emergency-net-restore" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecScrubClip" Content="⚡ Scrub Clipboard Passwords" Style="{StaticResource SafeButtonStyle}" Height="37" Margin="0,0,0,6" Tag="scrub-clipboard-secrets" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecShowExt" Content="👁️ Show File Extensions (.exe)" Style="{StaticResource SafeButtonStyle}" Height="37" Margin="0,0,6,6" Tag="show-file-extensions" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecDefender" Content="🔍 Defender Quick Scan" Style="{StaticResource SecondaryButtonStyle}" Height="37" Margin="0,0,6,6" Tag="defender-quick-scan" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecDefenderUi" Content="🛡️ Fix Blank Defender" Style="{StaticResource SecondaryButtonStyle}" Height="37" Margin="0,0,6,6" Tag="fix-defender-ui" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecFirewall" Content="🔥 Enable Firewall" Style="{StaticResource SecondaryButtonStyle}" Height="37" Margin="0,0,0,6" Tag="enable-firewall" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecHosts" Content="📄 Backup &amp; Restore Hosts" Style="{StaticResource SecondaryButtonStyle}" Height="37" Margin="0,0,6,0" Tag="restore-hosts" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnSecRestorePt" Content="🛡️ Create Restore Point" Style="{StaticResource SecondaryButtonStyle}" Height="37" Margin="0,0,6,0" Tag="create-restore-point" Click="BtnExecuteFixTag_Click"/>
+                                <Button x:Name="BtnOpenVault" Content="📂 Open ITS Backup Vault" Style="{StaticResource SecondaryButtonStyle}" Height="37" Margin="0,0,6,0" Click="BtnOpenVault_Click"/>
+                                <Button x:Name="BtnSecSyncLive" Content="🔄 Sync Live Radar" Style="{StaticResource InspectActionButtonStyle}" Height="37" Margin="0,0,0,0" Click="BtnRefreshCyberFast_Click"/>
+                            </UniformGrid>
                         </Border>
 
                         <!-- Suspect File / Fake AI App Signature & SHA-256 Verifier -->
@@ -2227,8 +2249,8 @@
                                         <TextBlock x:Name="TxtEmptyExtensions" Text="✔ Clean! Zero browser extensions found across Chrome, Brave, Edge, Vivaldi &amp; Opera." FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ShieldCardTextBrush}" TextWrapping="Wrap"/>
                                     </Border>
 
-                                    <ItemsControl x:Name="BrowserExtListControl">
-                                        <ItemsControl.ItemTemplate>
+                                    <ListBox x:Name="BrowserExtListControl" Style="{StaticResource VirtualizedListStyle}" MaxHeight="520">
+                                        <ListBox.ItemTemplate>
                                             <DataTemplate>
                                                 <Border Background="{DynamicResource BgElevatedBrush}" BorderBrush="{Binding RowBorder}" BorderThickness="1" CornerRadius="8" Padding="11,9" Margin="0,0,0,7">
                                                     <StackPanel>
@@ -2269,8 +2291,8 @@
                                                     </StackPanel>
                                                 </Border>
                                             </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
                                 </StackPanel>
                             </Border>
                         </Grid>

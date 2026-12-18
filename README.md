@@ -1,10 +1,10 @@
-# ITS PRO v5.3 — 2026-2027 Real-Time Live Telemetry, Smart Guided IT Support, App Updater & Cyber Anti-Hack Suite
+# ITS PRO v5.4 — 2026-2027 Ultra-Fast Native Win32 IT Engineering, Ookla/MPTC SpeedTest, App Updater & Cyber Anti-Hack Suite
 
 <p align="left">
   <img src="src/ITS/Assets/its_256.png" width="84" alt="ITS Logo"/>
 </p>
 
-**ITS PRO v5.3 (`ITS.exe` & `ITS_Setup.exe`)** គឺជាឈុតកម្មវិធីជំនួយការ IT Support ឆ្លាតវៃជំនាន់ថ្មី **2026–2027** & Cyber Anti-Hack គ្រប់ជំនាញសម្រាប់ការងារប្រចាំថ្ងៃ មាន **ប្រព័ន្ធ Real-Time Live Telemetry 1.5s (CPU %, RAM, ទីតាំង `.exe` ពិត, ចរាចរណ៍ Network RX/TX ផ្ទាល់, ទំហំ Drive ផ្ទាល់)**, **Smart Guide ពន្យល់ពីបញ្ហា & មុខងារគ្រប់ប៊ូតុង**, **មជ្ឈមណ្ឌល Update កម្មវិធីចាស់ៗ (Update ម្តងមួយ ឬ Update All)**, **ប៊ូតុង Delete All Browser Extensions**, ប្រព័ន្ធ **Live Auto-Sync & Self-Healing UI**, ប៊ូតុងប្តូរផ្ទៃ **ស / ខ្មៅ (Light & Dark Mode)**, ប៊ូតុងរូបភាពប្តូរភាសា **ខ្មែរ ⇄ English**, អាចអូស **Mouse Select & Copy** ទូទាំងកម្មវិធី, និងប្រព័ន្ធការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
+**ITS PRO v5.4 (`ITS.exe` & `ITS_Setup.exe`)** គឺជាឈុតកម្មវិធីជំនួយការ IT Support ឆ្លាតវៃជំនាន់ថ្មី **2026–2027** & Cyber Anti-Hack ល្បឿនលឿនបំផុត (**100% Native Win32 + ReadyToRun Engine**, បើកភ្លាមដើរភ្លាមមិនគាំង), **វាស់ល្បឿនអ៊ីនធឺណិតស្តង់ដារពិភពលោក 8-Stream TCP (ដូច Speedtest.net & MPTC SpeedTest)**, **ស្កេន LAN ជាមួយទិន្នន័យ 40,465 IEEE MAC OUI + NetBIOS/mDNS/HTTP**, **ការរៀបចំប៊ូតុងតាមក្រុមជំនាញស្អាតមានរបៀប**, **Real-Time Live Telemetry 1.5s**, **មជ្ឈមណ្ឌល Update កម្មវិធីចាស់ៗ**, **ប៊ូតុង Delete All Browser Extensions**, ប្តូរផ្ទៃ **ស / ខ្មៅ**, ប្តូរភាសា **ខ្មែរ ⇄ English**, និងការពារឯកសារសំខាន់ **Zero-Data-Loss (`SafetyGuard`)**។
 
 📩 **ទំនាក់ទំនង Telegram ផ្ទាល់**: [https://t.me/KHIVISAL](https://t.me/KHIVISAL) (`@KHIVISAL`)
 
@@ -35,7 +35,7 @@ curl -fLo "%TEMP%\i.exe" https://github.com/khi-Visal/ITS/releases/latest/downlo
 
 ---
 
-## 🛡️ អ្វីដែលថ្មី និងខ្លាំងពិសេសក្នុង ITS PRO v5.3 (Real-Time Live Telemetry & Full-App Polish Edition)
+## 🛡️ អ្វីដែលថ្មី និងខ្លាំងពិសេសក្នុង ITS PRO v5.4 (Ultra-Fast Native Win32, Ookla/MPTC SpeedTest & Clean Grid Edition)
 
 1. **☀️🌙 1-Click Light / Dark Mode + រូបប្តូរភាសា + អូស Mouse Select & Copy គ្រប់កន្លែង**
    - ប្តូរផ្ទៃ **ស (Light Mode)** និង **ខ្មៅ (Dark Mode)** ឬប្តូរភាសា **ខ្មែរ / English** ដោយគ្រាន់តែចុចលើរូបតំណាង (Icon) ១ ដង និងអាចអូស Mouse Copy Serial, IP, MAC, Port, Error ឬលទ្ធផលគណនាគ្រប់ផ្ទាំង។

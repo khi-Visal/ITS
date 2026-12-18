@@ -13,37 +13,57 @@ public static class CctvEngine
         CancellationToken ct = default)
     {
         string prefix = subnetPrefix.Trim().TrimEnd('.');
-        progress?.Report(L.T($"Scanning {prefix}.1-254 for IP Cameras / NVRs (RTSP 554, 8000, 37777, ONVIF)...",
-            $"កំពុងស្កេនរក IP Camera / NVR ក្នុង {prefix}.1-254 (Port 554, 8000, 37777, ONVIF)..."));
+        progress?.Report(L.T($"Fast Layer-2 ARP + CCTV port discovery on {prefix}.1-254...",
+            $"កំពុងស្កេនរហ័សរក IP Camera / NVR ក្នុង {prefix}.1-254 (Port 554, 8000, 37777, ONVIF)..."));
+
+        // Sweep L2 ARP first (< 1s) so we probe alive LAN devices immediately; fallback to full 1..254 if routed remote VLAN
+        Dictionary<string, string> arpMap = await NetworkAdminEngine.SweepSubnetArpAsync(prefix, ct);
+        List<string> candidateIps = arpMap.Count > 1
+            ? arpMap.Keys.ToList()
+            : Enumerable.Range(1, 254).Select(i => $"{prefix}.{i}").ToList();
 
         var found = new System.Collections.Concurrent.ConcurrentBag<CctvDeviceInfo>();
-        using SemaphoreSlim sem = new(64);
+        using SemaphoreSlim sem = new(48);
 
-        var tasks = Enumerable.Range(1, 254).Select(async i =>
+        var tasks = candidateIps.Select(async ip =>
         {
             await sem.WaitAsync(ct);
-            string ip = $"{prefix}.{i}";
             try
             {
-                List<int> open = [];
-                foreach (int port in CctvProbePorts)
-                {
-                    if (await NetworkAdminEngine.IsTcpOpenAsync(ip, port, 280, ct))
-                        open.Add(port);
-                }
+                var portChecks = await Task.WhenAll(CctvProbePorts.Select(async port =>
+                    (Port: port, Open: await NetworkAdminEngine.IsTcpOpenAsync(ip, port, 260, ct))));
+                List<int> open = portChecks.Where(x => x.Open).Select(x => x.Port).ToList();
+
+                string mac = arpMap.TryGetValue(ip, out var m) ? m : "-";
+                string ouiVendor = NetworkAdminEngine.LookupVendorFromMac(mac);
+                bool knownCameraVendor = ouiVendor.Contains("Hikvision", StringComparison.OrdinalIgnoreCase) ||
+                                         ouiVendor.Contains("Dahua", StringComparison.OrdinalIgnoreCase) ||
+                                         ouiVendor.Contains("Uniview", StringComparison.OrdinalIgnoreCase) ||
+                                         ouiVendor.Contains("Reolink", StringComparison.OrdinalIgnoreCase) ||
+                                         ouiVendor.Contains("Axis", StringComparison.OrdinalIgnoreCase) ||
+                                         ouiVendor.Contains("Ezviz", StringComparison.OrdinalIgnoreCase) ||
+                                         ouiVendor.Contains("Hanwha", StringComparison.OrdinalIgnoreCase) ||
+                                         ouiVendor.Contains("Tiandy", StringComparison.OrdinalIgnoreCase);
 
                 bool isCctvLike = open.Contains(554) || open.Contains(8000) || open.Contains(37777) ||
-                                  open.Contains(34567) || open.Contains(3702) || open.Contains(9000);
+                                  open.Contains(34567) || open.Contains(3702) || open.Contains(9000) ||
+                                  (knownCameraVendor && open.Count > 0);
 
                 if (isCctvLike)
                 {
+                    string portGuess = GuessCctvBrandByPorts(open);
+                    string hint = (ouiVendor != "Unknown" && !ouiVendor.StartsWith("Private", StringComparison.OrdinalIgnoreCase))
+                        ? $"{ouiVendor} ({portGuess})"
+                        : portGuess;
+
                     found.Add(new CctvDeviceInfo
                     {
                         IpAddress = ip,
+                        MacAddress = mac,
+                        VendorHint = hint,
                         OpenCctvPorts = string.Join(", ", open),
                         HasRtsp = open.Contains(554),
-                        HasWeb = open.Contains(80) || open.Contains(8080) || open.Contains(443),
-                        VendorHint = GuessCctvBrandByPorts(open)
+                        HasWeb = open.Contains(80) || open.Contains(8080) || open.Contains(443)
                     });
                 }
             }
@@ -56,25 +76,7 @@ public static class CctvEngine
 
         await Task.WhenAll(tasks);
 
-        var arp = await NetworkAdminEngine.GetArpTableAsync(ct);
-        List<CctvDeviceInfo> finalList = [];
-        foreach (var dev in found)
-        {
-            string mac = arp.TryGetValue(dev.IpAddress, out var m) ? m : "-";
-            string ouiVendor = NetworkAdminEngine.LookupVendorFromMac(mac);
-            string hint = ouiVendor != "Unknown" ? $"{ouiVendor} ({dev.VendorHint})" : dev.VendorHint;
-            finalList.Add(new CctvDeviceInfo
-            {
-                IpAddress = dev.IpAddress,
-                MacAddress = mac,
-                VendorHint = hint,
-                OpenCctvPorts = dev.OpenCctvPorts,
-                HasRtsp = dev.HasRtsp,
-                HasWeb = dev.HasWeb
-            });
-        }
-
-        return finalList
+        return found
             .OrderBy(d => int.TryParse(d.IpAddress.Split('.').LastOrDefault(), out int oct) ? oct : 999)
             .ToList();
     }

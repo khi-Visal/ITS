@@ -69,9 +69,12 @@ Assert(RepairEngine.FindById("emergency-net-restore") != null, "emergency-net-re
 Assert(RepairEngine.Catalog.All(a => !string.IsNullOrWhiteSpace(a.TitleKh) && !string.IsNullOrWhiteSpace(a.SafetyGuaranteeKh)),
     "All repair actions have Khmer localization & safety guarantees");
 
-// 3. DiagnosticEngine end-to-end read-only scan (Asset/Serial/License/BitLocker/BSOD)
+// 3. DiagnosticEngine end-to-end read-only scan (Native Win32 SMBIOS/SLC/BitLocker/CfgMgr32/EventLogReader)
+var swFullDiag = System.Diagnostics.Stopwatch.StartNew();
 var engine = new DiagnosticEngine();
 var (snap, issues) = await engine.RunFullDiagnosisAsync();
+swFullDiag.Stop();
+Assert(swFullDiag.ElapsedMilliseconds < 4000, $"Native Win32 Full Auto-Diagnose completed ultra-fast in {swFullDiag.ElapsedMilliseconds}ms");
 Assert(!string.IsNullOrWhiteSpace(snap.MachineName), $"Machine: {snap.MachineName}");
 Assert(!string.IsNullOrWhiteSpace(snap.SerialNumber) && (isCi || snap.SerialNumber != "-"), $"Serial Number detected: {snap.SerialNumber}");
 Assert(!string.IsNullOrWhiteSpace(snap.DeviceModel) && (isCi || snap.DeviceModel != "-"), $"Model detected: {snap.Manufacturer} {snap.DeviceModel}");
@@ -289,7 +292,64 @@ Assert(liveSample.DownKbps >= 0 && liveSample.UpKbps >= 0 &&
        LiveMetrics.FormatTransferRate(240) == "240 KB/s",
     $"LiveMonitor samples real-time network throughput cleanly (RX={LiveMetrics.FormatTransferRate(liveSample.DownKbps)}, TX={LiveMetrics.FormatTransferRate(liveSample.UpKbps)})");
 
-// 14. Ticket summary check
+// 14. v5.4 Native Win32 Speed, 40,465 IEEE OUI Database, Private MAC LAA, Local LAN Identity & Multi-Stream Ookla/MPTC Trimmed-Mean checks
+string selfExtractDll = Path.Combine(Path.GetTempPath(), ".net", "ITS", "cache_v54", "wpfgfx_cor3.dll");
+Assert(!SafetyGuard.IsPathSafeForTempCleanup(selfExtractDll),
+    "SafetyGuard protects %TEMP%\\.net\\ITS runtime cache so Clean Temp never causes slow cold re-extraction");
+
+string zteVendor = NetworkAdminEngine.LookupVendorFromMac("F4-E8-4F-D7-9D-88");
+Assert(zteVendor.Contains("ZTE", StringComparison.OrdinalIgnoreCase),
+    $"40,465-entry embedded IEEE OUI database resolves F4-E8-4F-D7-9D-88 -> {zteVendor}");
+
+string privVendor = NetworkAdminEngine.LookupVendorFromMac("BA-DD-BA-22-FD-DF");
+Assert(privVendor != "Unknown" && (privVendor.Contains("Private", StringComparison.OrdinalIgnoreCase) || privVendor.Contains("MAC", StringComparison.OrdinalIgnoreCase)),
+    $"IEEE Locally-Administered MAC detector identifies BA-DD-BA-22-FD-DF -> {privVendor}");
+
+var (localIps, gateways) = NetworkAdminEngine.GetLocalNetworkIdentity();
+if (!isCi && localIps.Count > 0)
+{
+    var firstLocal = localIps.First();
+    Assert(firstLocal.Value.Mac != "-",
+        $"Local PC LAN identity resolves physical MAC without ARP self-miss: {firstLocal.Key} -> {firstLocal.Value.Mac} ({firstLocal.Value.AdapterVendor})");
+}
+
+double trimmedMbps = SpeedTestService.ComputeTrimmedMeanMbps([4.0, 12.0, 96.0, 99.0, 100.0, 101.0, 103.0, 104.0, 105.0, 160.0]);
+Assert(trimmedMbps is >= 98.0 and <= 105.0,
+    $"Ookla/MPTC 30%/10% Trimmed-Mean filter discards slow-start & burst outliers accurately: {trimmedMbps:F2} Mbps");
+if (!isCi && speed.Success)
+{
+    Assert(!string.IsNullOrWhiteSpace(speed.ServerName) && speed.ServerName != "-" && !speed.ServerName.Contains("Fallback", StringComparison.OrdinalIgnoreCase) && speed.PublicIp != "-" && speed.StreamsUsed >= 4,
+        $"Multi-Stream Ookla/MPTC SpeedTest server selected: {speed.ServerName} | IP={speed.PublicIp} | ISP={speed.Isp} ({speed.StreamsUsed} parallel TCP streams)");
+}
+
+if (!isCi)
+{
+    string? lanPrefix = NetworkAdminEngine.GetPrimarySubnetPrefix();
+    if (!string.IsNullOrWhiteSpace(lanPrefix))
+    {
+        var swLan = System.Diagnostics.Stopwatch.StartNew();
+        var lanDevs = await NetworkAdminEngine.ScanLanDevicesAsync(lanPrefix);
+        swLan.Stop();
+        Assert(lanDevs.Count >= 1 && swLan.ElapsedMilliseconds < 4500 && lanDevs.All(d => d.MacAddress != "-" && d.Vendor != "Unknown" && d.Hostname != "-"),
+            $"Live LAN /24 IOCP ARP+OUI+NetBIOS+HTTP scan found {lanDevs.Count} device(s) ultra-fast in {swLan.ElapsedMilliseconds}ms with zero '-' or 'Unknown'");
+        foreach (var d in lanDevs)
+            Console.WriteLine($"  [LAN] {d.IpAddress,-15} | Host={d.Hostname,-30} | MAC={d.MacAddress} | Vendor={d.Vendor} | Ports={d.OpenPorts}");
+    }
+}
+
+var swDesk = System.Diagnostics.Stopwatch.StartNew();
+_ = await DesktopEngineerEngine.GetDesktopEnvironmentAsync();
+swDesk.Stop();
+Assert(swDesk.ElapsedMilliseconds < 800,
+    $"Native Win32 GetDesktopEnvironmentAsync (Domain/Entra/Admins/Printers) completed in {swDesk.ElapsedMilliseconds}ms");
+
+var swVerify = System.Diagnostics.Stopwatch.StartNew();
+var fastInspect = await CyberSecurityEngine.InspectSuspectFileAsync(cmdExe);
+swVerify.Stop();
+Assert(fastInspect.IsTrustedSignature && swVerify.ElapsedMilliseconds < 800,
+    $"Native Win32 WinVerifyTrust signature check on cmd.exe completed in {swVerify.ElapsedMilliseconds}ms ({fastInspect.SignatureStatus})");
+
+// 15. Ticket summary check
 string summary = ReportExporter.BuildPlainTextTicketSummary(snap, issues);
 Assert(summary.Contains(snap.SerialNumber) && summary.Contains("BSOD / Dump"), "Ticket summary includes Serial & BSOD fields");
 

@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -26,6 +28,8 @@ public partial class MainWindow : Window
     private readonly LiveMonitor _liveMonitor = new();
     private readonly DispatcherTimer _liveTimer = new();
     private readonly DispatcherTimer _fsDebounceTimer = new();
+    private readonly DispatcherTimer _searchDebounceTimer = new();
+    private readonly ObservableCollection<HogRowViewModel> _hogRows = [];
     private readonly List<FileSystemWatcher> _fsWatchers = [];
     private readonly CancellationTokenSource _liveCts = new();
     private SystemSnapshot? _lastSnapshot;
@@ -41,9 +45,11 @@ public partial class MainWindow : Window
     private CyberAuditReport? _lastCyberReport;
     private FileInspectionResult? _lastFileInspection;
     private Button? _lastHoveredGuideButton;
+    private Action? _pendingDebouncedSearchAction;
     private string _repairCategoryFilter = "All";
     private string _repairSearchQuery = "";
     private string _lastSymptomKey = "";
+    private string _lastSpeedServerName = "";
     private string _lastCyberSig = "";
     private string _lastHogsSig = "";
     private string _lastPortsSig = "";
@@ -55,6 +61,9 @@ public partial class MainWindow : Window
     private bool _hogsSampling;
     private bool _isLightTheme;
     private bool _isBusy;
+    private bool _isDiagRunning;
+    private bool _repairsCatalogDirty = true;
+    private bool _startupRan;
     private bool _netProbeRunning;
     private bool _liveSyncRunning;
     private double _lastDownKbps;
@@ -69,14 +78,25 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        HogsListControl.ItemsSource = _hogRows;
+
+        _searchDebounceTimer.Interval = TimeSpan.FromMilliseconds(85);
+        _searchDebounceTimer.Tick += (_, _) =>
+        {
+            _searchDebounceTimer.Stop();
+            _pendingDebouncedSearchAction?.Invoke();
+        };
+
+        CmbSpeedMode.SelectionChanged += (_, _) =>
+        {
+            if (IsLoaded && string.IsNullOrEmpty(_lastSpeedServerName))
+                UpdateSpeedServerDefaultBadge();
+        };
+
         ApplyThemeBrushes(_isLightTheme);
         ApplyLanguageText();
         UpdateAdminBadge();
-        PopulateStaticReferences();
         _liveMonitor.SampleCpuMemoryUptime();
-        _ = DesktopEngineerEngine.GetTopResourceHogs(10, _sortHogsByCpu);
-        SetupLiveTelemetryTimer();
-        SetupLiveStateWatchers();
 
         string? subnet = NetworkAdminEngine.GetPrimarySubnetPrefix();
         if (!string.IsNullOrWhiteSpace(subnet))
@@ -93,17 +113,27 @@ public partial class MainWindow : Window
         UpdateDcPowerCalculation();
         RefreshCctvBrandPreview();
 
-        Loaded += async (_, _) =>
+        ContentRendered += async (_, _) =>
         {
-            RefreshResourceHogs();
-            await RunAutoDiagnoseAsync();
-            await LoadDesktopEnvironmentAsync();
-            await RunCyberAuditUIAsync(silent: true);
+            if (_startupRan) return;
+            _startupRan = true;
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            SetupLiveTelemetryTimer();
+            SetupLiveStateWatchers();
+
+            // Warm CPU delta counters and run all 3 native Win32 background scans concurrently WITHOUT blocking ANY user clicks!
+            _ = Task.Run(() => DesktopEngineerEngine.GetTopResourceHogs(10, _sortHogsByCpu));
+            await Task.WhenAll(
+                RunAutoDiagnoseAsync(isBackgroundStartup: true),
+                LoadDesktopEnvironmentAsync(),
+                RunCyberAuditUIAsync(silent: true));
+            await RefreshResourceHogsAsync();
         };
         Closed += (_, _) =>
         {
             _liveTimer.Stop();
             _fsDebounceTimer.Stop();
+            _searchDebounceTimer.Stop();
             DisposeLiveStateWatchers();
             _liveCts.Cancel();
         };
@@ -187,16 +217,44 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Ensures smooth page scrolling even when the mouse pointer rests over mouse-selectable read-only TextBoxes.
+    /// Ensures smooth page scrolling over virtualized ListBoxes (with seamless top/bottom boundary handoff)
+    /// and mouse-selectable read-only TextBoxes.
     /// </summary>
     private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (e.Handled) return;
         DependencyObject? src = e.OriginalSource as DependencyObject;
+
+        // 1. Seamless scrolling inside virtualized ListBoxes (Apps, Services, Browser Extensions)
+        ListBox? lb = FindAncestor<ListBox>(src);
+        if (lb != null)
+        {
+            ScrollViewer? lbSv = FindVisualChild<ScrollViewer>(lb);
+            if (lbSv != null && lbSv.ScrollableHeight > 0.5)
+            {
+                bool canScrollUp = e.Delta > 0 && lbSv.VerticalOffset > 0.5;
+                bool canScrollDown = e.Delta < 0 && lbSv.VerticalOffset < lbSv.ScrollableHeight - 0.5;
+                if (canScrollUp || canScrollDown)
+                {
+                    lbSv.ScrollToVerticalOffset(lbSv.VerticalOffset - (e.Delta / 2.6));
+                    e.Handled = true;
+                    return;
+                }
+            }
+
+            ScrollViewer? outerPageScroller = FindAncestor<ScrollViewer>(lb);
+            if (outerPageScroller != null)
+            {
+                outerPageScroller.ScrollToVerticalOffset(outerPageScroller.VerticalOffset - (e.Delta / 2.5));
+                e.Handled = true;
+            }
+            return;
+        }
+
+        // 2. Smooth page scrolling over read-only single/card TextBoxes
         TextBox? tb = FindAncestor<TextBox>(src);
         if (tb == null || !tb.IsReadOnly) return;
 
-        // Scrollable multi-line log boxes (Console, BSOD, Events, RTSP, NetAdmin) have VerticalScrollBarVisibility == Auto
         if (ScrollViewer.GetVerticalScrollBarVisibility(tb) == ScrollBarVisibility.Auto)
             return;
 
@@ -206,6 +264,20 @@ public partial class MainWindow : Window
             pageScroller.ScrollToVerticalOffset(pageScroller.VerticalOffset - (e.Delta / 2.5));
             e.Handled = true;
         }
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject? parent) where T : DependencyObject
+    {
+        if (parent == null) return null;
+        int count = VisualTreeHelper.GetChildrenCount(parent);
+        for (int i = 0; i < count; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match) return match;
+            T? sub = FindVisualChild<T>(child);
+            if (sub != null) return sub;
+        }
+        return null;
     }
 
     private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
@@ -654,16 +726,17 @@ public partial class MainWindow : Window
         TxtLiveDiskBadge.Text = L.T("● LIVE", "● ផ្ទាល់");
 
         LblFindingsTitle.Text = L.T("Specialist Findings & One-Click Safe Fixes", "លទ្ធផលវិភាគរបស់អ្នកជំនាញ និងការជួសជុលដោយសុវត្ថិភាព");
-        LblQuickHubTitle.Text = L.T("⚡ DAILY & CYBER:", "⚡ មុខងារប្រចាំថ្ងៃ:");
+        LblQuickHubTitle.Text = L.T("⚡ DAILY WORKPLACE & CYBER QUICK ACTIONS", "⚡ មុខងារប្រចាំថ្ងៃ និងការពារសុវត្ថិភាពរហ័ស (១-ចុច)");
         BtnHubCyber.Content = L.T("🛡️ AI Anti-Hack Scan", "🛡️ ស្កេនការពារ Hack");
         BtnHubPrinterRpc.Content = L.T("🖨️ Fix Printer 0x11b", "🖨️ កែ Printer 0x11b");
         BtnHubWifi.Content = L.T("📶 Wi-Fi Passwords", "📶 មើលលេខសម្ងាត់ Wi-Fi");
-        BtnHubSlowPc.Content = L.T("🔥 Slow PC Hogs", "🔥 រកកម្មវិធីស៊ី RAM/CPU");
+        BtnHubSlowPc.Content = L.T("🔥 Live CPU/RAM Hogs", "🔥 កម្មវិធីស៊ី CPU/RAM");
+        BtnHubSpeed.Content = L.T("🚀 Speed Test (MPTC)", "🚀 វាស់ល្បឿន Net (MPTC)");
+        BtnHubUpdater.Content = L.T("🔄 Check App Updates", "🔄 ឆែកកម្មវិធីត្រូវ Update");
         BtnHubOneDrive.Content = L.T("☁️ Reset OneDrive", "☁️ កែ OneDrive គាំង");
         BtnHubClipScrub.Content = L.T("⚡ Scrub Clipboard", "⚡ លុប Password ក្នុង Copy");
-        BtnHubSpeed.Content = L.T("🚀 Speed Test", "🚀 វាស់ល្បឿន Net");
 
-        LblSmartTriageTitle.Text = L.T("🎯 SMART TRIAGE:", "🎯 វិភាគរោគសញ្ញាឆ្លាតវៃ:");
+        LblSmartTriageTitle.Text = L.T("🎯 SMART SYMPTOM ROOT-CAUSE TRIAGE (1-CLICK DIAGNOSE)", "🎯 វិភាគរោគសញ្ញាឆ្លាតវៃ និងរកមូលហេតុពិត (១-ចុច)");
         BtnSymSlow.Content = L.T("🐢 PC Slow / Freeze", "🐢 ម៉ាស៊ីនយឺត / គាំង");
         BtnSymNet.Content = L.T("🌐 No Internet / Wi-Fi", "🌐 អ៊ីនធឺណិត / Wi-Fi");
         BtnSymPrint.Content = L.T("🖨️ Printer / LAN Share", "🖨️ ព្រីនធ័រ / Share");
@@ -685,6 +758,9 @@ public partial class MainWindow : Window
         // Desktop Support View
         LblDesktopHeader.Text = L.T("Desktop Support Engineer — Domain, Printers, Wi-Fi Keys, Slow PC Hogs & BSOD", "ជំនួយការកុំព្យូទ័រ (Desktop) — Domain, ព្រីនធ័រ, Wi-Fi Password, កម្មវិធីគាំងយឺត & BSOD");
         BtnRefreshDesktop.Content = L.T("🔄 Refresh Desktop Info", "🔄 ធ្វើបច្ចុប្បន្នភាព");
+        LblDeskGrpPrint.Text = L.T("🖨️ PRINTERS & OFFICE NETWORK SHARES", "🖨️ ផ្នែកព្រីនធ័រ និងការចែករំលែកឯកសារក្នុងបណ្តាញ (PRINTER & LAN SHARE)");
+        LblDeskGrpApps.Text = L.T("💼 WINDOWS UI, DLL RUNTIME & OFFICE APP FIXES", "💼 ផ្នែកជួសជុលផ្ទាំង WINDOWS, DLL និងកម្មវិធីការិយាល័យ (OFFICE & CACHE)");
+        LblDeskGrpHw.Text = L.T("🔌 HARDWARE, USB & ENTERPRISE POLICY", "🔌 ផ្នែកឧបករណ៍ HARDWARE, USB និងគោលការណ៍ក្រុមហ៊ុន (DOMAIN GPO)");
         BtnDeskPrinterRpc.Content = L.T("🖨️ Fix Shared Printer 0x11b", "🖨️ កែ Printer Share 0x11b");
         BtnDeskSpooler.Content = L.T("🖨️ Clear Print Spooler", "🖨️ ជួសជុលព្រីនធ័រគាំង");
         BtnDeskVcRedist.Content = L.T("⚡ Fix VCRUNTIME140.dll", "⚡ កែបាត់ VCRUNTIME140.dll");
@@ -744,8 +820,16 @@ public partial class MainWindow : Window
         // Network Admin View
         LblNetHeader.Text = L.T("Network Administrator — Speed, LAN Scanner, Traceroute, DNS & Ports", "គ្រប់គ្រងបណ្តាញ (Network Admin) — វាស់ល្បឿន, ស្កេន LAN, Traceroute, DNS & Ports");
         UpdateLiveNetworkTrafficBadge();
-        LblSpeedTitle.Text = L.T("🚀 Internet Speed & ISP Test", "🚀 វាស់ល្បឿនអ៊ីនធឺណិត និងពិនិត្យក្រុមហ៊ុន ISP");
-        TxtSpeedStatus.Text = L.T("Steady-state Download/Upload Mbps, Ping latency, Jitter, Public IP & ISP.", "វាស់ល្បឿន Download/Upload Mbps ថេរពិត, Ping, Jitter, Public IP និង ISP។");
+        LblSpeedTitle.Text = L.T("🚀 Internet Speed & ISP Test (Ookla / MPTC Multi-Stream)", "🚀 វាស់ល្បឿនអ៊ីនធឺណិតស្តង់ដារ Speedtest / MPTC (8-Stream TCP)");
+        TxtSpeedStatus.Text = L.T(
+            "8-Stream HTTP/1.1 parallel TCP + Trimmed-Mean matching Speedtest.net & MPTC SpeedTest.",
+            "ប្រើបច្ចេកវិទ្យា 8-Stream TCP ទាញផ្ទាល់ពី Server ក្នុងស្រុក ដូច Speedtest.net និង MPTC SpeedTest។");
+        CbiSpeedLocal.Content = L.T("⚡ Local Server (Speedtest / MPTC)", "⚡ Server ក្នុងស្រុក (Speedtest / MPTC)");
+        CbiSpeedGlobal.Content = L.T("🌍 International CDN (Global)", "🌍 Server អន្តរជាតិ (Global CDN)");
+        if (string.IsNullOrEmpty(_lastSpeedServerName))
+            UpdateSpeedServerDefaultBadge();
+        else
+            TxtSpeedServerBadge.Text = $"{L.T("Server", "ម៉ាស៊ីនតេស្ត")}: {_lastSpeedServerName}";
         BtnRunSpeedTest.Content = L.T("⚡ Check Internet Speed", "⚡ វាស់ល្បឿនអ៊ីនធឺណិត");
         LblSpeedDown.Text = L.T("DOWNLOAD", "ល្បឿន DOWNLOAD");
         LblSpeedUp.Text = L.T("UPLOAD", "ល្បឿន UPLOAD");
@@ -939,6 +1023,7 @@ public partial class MainWindow : Window
         BtnSecHosts.Content = L.T("📄 Backup & Restore Hosts", "📄 ស្តារ Hosts ដើម");
         BtnSecRestorePt.Content = L.T("🛡️ Create Restore Point", "🛡️ បង្កើត Restore Point");
         BtnOpenVault.Content = L.T("📂 Open ITS Backup Vault", "📂 បើកថត Backup Vault");
+        BtnSecSyncLive.Content = L.T("🔄 Sync Live Radar", "🔄 ធ្វើបច្ចុប្បន្នភាពផ្ទាល់");
         LblFileVerifierTitle.Text = L.T("🔬 Suspect File / Fake AI App Verifier (Digital Signature, SHA-256 & Download URL)", "🔬 ពិនិត្យឯកសារ ឬកម្មវិធី AI សង្ស័យ (ហត្ថលេខាឌីជីថល, SHA-256 & ប្រភពវេបសាយទាញយក)");
         BtnBrowseSuspectFile.Content = L.T("📂 Browse...", "📂 ជ្រើសរើស File...");
         BtnVerifySuspectFile.Content = L.T("🔍 Check File Safety", "🔍 ពិនិត្យសុវត្ថិភាព File");
@@ -1025,6 +1110,10 @@ public partial class MainWindow : Window
         ViewSecurity.Visibility = tag == "Security" ? Visibility.Visible : Visibility.Collapsed;
         ViewAudit.Visibility = tag == "Audit" ? Visibility.Visible : Visibility.Collapsed;
 
+        if (tag == "Repairs" && _repairsCatalogDirty)
+        {
+            PopulateRepairCatalog(force: true);
+        }
         if (tag == "Software")
         {
             if (_installedAppsCache.Count == 0)
@@ -1196,14 +1285,29 @@ public partial class MainWindow : Window
         BtnSymptomPrimaryFix.Content = recBtnLabel;
     }
 
-    private async Task RunAutoDiagnoseAsync()
+    private async Task RunAutoDiagnoseAsync(bool isBackgroundStartup = false)
     {
-        if (_isBusy) return;
-        SetBusy(true, L.T("Running 5 specialist engines safely (read-only)...", "កំពុងឱ្យអ្នកជំនាញទាំង ៥ ស្កេនរកបញ្ហាដោយសុវត្ថិភាព..."));
+        if (_isDiagRunning || (!isBackgroundStartup && _isBusy)) return;
+        _isDiagRunning = true;
+
+        string startMsg = L.T("Running 5 native Win32 specialist engines safely (read-only)...", "កំពុងឱ្យម៉ាស៊ីនជំនាញទាំង ៥ ស្កេនរកបញ្ហាដោយសុវត្ថិភាព...");
+        if (!isBackgroundStartup)
+        {
+            SetBusy(true, startMsg);
+        }
+        else
+        {
+            TxtBottomStatus.Text = startMsg;
+        }
 
         try
         {
-            Progress<string> prog = new(msg => TxtProgressStatus.Text = msg);
+            Progress<string> prog = new(msg =>
+            {
+                if (!isBackgroundStartup)
+                    TxtProgressStatus.Text = msg;
+                TxtBottomStatus.Text = msg;
+            });
             var (snap, issues) = await _diagEngine.RunFullDiagnosisAsync(prog);
             _lastSnapshot = snap;
             _lastIssues = issues;
@@ -1219,8 +1323,12 @@ public partial class MainWindow : Window
         }
         finally
         {
-            SetBusy(false, TxtBottomStatus.Text);
-            ProgressBanner.Visibility = Visibility.Collapsed;
+            _isDiagRunning = false;
+            if (!isBackgroundStartup)
+            {
+                SetBusy(false, TxtBottomStatus.Text);
+                ProgressBanner.Visibility = Visibility.Collapsed;
+            }
         }
     }
 
@@ -1552,8 +1660,15 @@ public partial class MainWindow : Window
             .ToList();
     }
 
-    private void PopulateRepairCatalog()
+    private void PopulateRepairCatalog(bool force = false)
     {
+        if (!force && ViewRepairs.Visibility != Visibility.Visible)
+        {
+            _repairsCatalogDirty = true;
+            return;
+        }
+        _repairsCatalogDirty = false;
+
         IEnumerable<FixAction> items = RepairEngine.Catalog;
         if (!_repairCategoryFilter.Equals("All", StringComparison.OrdinalIgnoreCase) &&
             Enum.TryParse<SpecialistArea>(_repairCategoryFilter, out var area))
@@ -1622,6 +1737,13 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ScheduleDebouncedSearch(Action action)
+    {
+        _pendingDebouncedSearchAction = action;
+        _searchDebounceTimer.Stop();
+        _searchDebounceTimer.Start();
+    }
+
     private void TxtGlobalSearch_TextChanged(object sender, TextChangedEventArgs e)
     {
         string q = TxtGlobalSearch.Text;
@@ -1629,14 +1751,17 @@ public partial class MainWindow : Window
         TxtGlobalSearchHint.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
         BtnClearGlobalSearch.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
 
-        _repairSearchQuery = q.Trim();
-        if (!string.IsNullOrWhiteSpace(_repairSearchQuery))
+        ScheduleDebouncedSearch(() =>
         {
-            _repairCategoryFilter = "All";
-            if (NavRepairs.IsChecked != true)
-                NavRepairs.IsChecked = true;
-        }
-        PopulateRepairCatalog();
+            _repairSearchQuery = TxtGlobalSearch.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(_repairSearchQuery))
+            {
+                _repairCategoryFilter = "All";
+                if (NavRepairs.IsChecked != true)
+                    NavRepairs.IsChecked = true;
+            }
+            PopulateRepairCatalog(force: ViewRepairs.Visibility == Visibility.Visible);
+        });
     }
 
     private void BtnClearGlobalSearch_Click(object sender, RoutedEventArgs e)
@@ -1688,11 +1813,25 @@ public partial class MainWindow : Window
             : L.T("Sort: RAM", "តម្រៀប៖ RAM");
     }
 
-    private void RefreshResourceHogs()
+    private void RefreshResourceHogs() => _ = RefreshResourceHogsAsync();
+
+    private async Task RefreshResourceHogsAsync()
     {
-        _lastHogs = DesktopEngineerEngine.GetTopResourceHogs(10, _sortHogsByCpu);
-        _lastHogsSig = ComputeHogsSignature(_lastHogs, _sortHogsByCpu);
-        RenderResourceHogs();
+        if (_hogsSampling) return;
+        _hogsSampling = true;
+        try
+        {
+            bool sortCpu = _sortHogsByCpu;
+            var hogs = await Task.Run(() => DesktopEngineerEngine.GetTopResourceHogs(10, sortCpu));
+            _lastHogs = hogs;
+            _lastHogsSig = ComputeHogsSignature(hogs, sortCpu);
+            RenderResourceHogs();
+        }
+        catch { }
+        finally
+        {
+            _hogsSampling = false;
+        }
     }
 
     private void RenderResourceHogs()
@@ -1700,34 +1839,41 @@ public partial class MainWindow : Window
         string locTip = L.T("Open file location in Explorer", "បើកទីតាំងឯកសារកម្មវិធីនេះ");
         string endTip = L.T("Safely end process (system processes protected)", "បិទកម្មវិធីនេះ (ការពារមិនប៉ះ System Windows)");
         Brush normalBorder = _isLightTheme ? BrushHex("#CBD5E1") : BrushHex("#26375E");
-        HogsListControl.ItemsSource = _lastHogs.Select(h => new
+
+        while (_hogRows.Count > _lastHogs.Count)
+            _hogRows.RemoveAt(_hogRows.Count - 1);
+
+        for (int i = 0; i < _lastHogs.Count; i++)
         {
-            SourceHog = h,
-            NamePid = $"{h.Name} ({h.Pid})",
-            CpuText = $"{h.CpuPercent:F1}%",
-            CpuBrush = h.CpuPercent >= 25.0
+            ProcessHogInfo h = _lastHogs[i];
+            Brush cpuBrush = h.CpuPercent >= 25.0
                 ? AccentBadText
                 : h.CpuPercent >= 6.0
                     ? AccentWarnText
-                    : AccentGoodText,
-            MemText = $"{h.MemoryMb:N0} MB",
-            h.ExePath,
-            LocateTip = locTip,
-            EndTip = endTip,
-            MemBrush = h.IsSuspiciousPath || h.MemoryMb >= 1200
+                    : AccentGoodText;
+            Brush memBrush = h.IsSuspiciousPath || h.MemoryMb >= 1200
                 ? AccentBadText
                 : h.MemoryMb >= 500
                     ? AccentWarnText
-                    : AccentInfoText,
-            RowBorder = h.IsSuspiciousPath
-                ? BrushHex("#EF4444")
-                : normalBorder,
-            PathNote = h.IsSuspiciousPath
+                    : AccentInfoText;
+            Brush rowBorder = h.IsSuspiciousPath ? BrushHex("#EF4444") : normalBorder;
+            string pathNote = h.IsSuspiciousPath
                 ? $"⚠ {L.T("Suspicious", "ផ្លូវសង្ស័យ")}: {h.ExePath}"
                 : (h.ExePath == "-"
                     ? L.T("Protected Windows System Process", "ដំណើរការប្រព័ន្ធការពារ Windows")
-                    : h.ExePath)
-        }).ToList();
+                    : h.ExePath);
+
+            if (i < _hogRows.Count)
+            {
+                _hogRows[i].Update(h, cpuBrush, memBrush, rowBorder, pathNote, locTip, endTip);
+            }
+            else
+            {
+                HogRowViewModel vm = new();
+                vm.Update(h, cpuBrush, memBrush, rowBorder, pathNote, locTip, endTip);
+                _hogRows.Add(vm);
+            }
+        }
     }
 
     // === DIRECT LOCATE / OPEN / END PROCESS / BROWSER EXTENSION SELF-HEALING HANDLERS ===
@@ -2618,13 +2764,27 @@ public partial class MainWindow : Window
 
     // === NETWORK ADMIN HANDLERS ===
 
+    private void UpdateSpeedServerDefaultBadge()
+    {
+        if (TxtSpeedServerBadge == null) return;
+        bool isGlobal = CmbSpeedMode?.SelectedIndex == 1;
+        TxtSpeedServerBadge.Text = isGlobal
+            ? L.T("Server: Global CDN (8x TCP)", "ម៉ាស៊ីនតេស្ត៖ អន្តរជាតិ CDN (8x TCP)")
+            : L.T("Server: Auto Local MPTC/Ookla", "ម៉ាស៊ីនតេស្ត៖ ក្នុងស្រុកស្វ័យប្រវត្តិ (8x TCP)");
+    }
+
     private async void BtnRunSpeedTest_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
-        SetBusy(true, L.T("Running Internet Speed Test...", "កំពុងវាស់ល្បឿនអ៊ីនធឺណិត..."));
-        TxtSpeedDown.Text = "...";
+        SpeedTestMode mode = CmbSpeedMode.SelectedIndex == 1
+            ? SpeedTestMode.InternationalCloudflare
+            : SpeedTestMode.AutoLocalOokla;
+
+        SetBusy(true, L.T("Selecting fastest Multi-Stream server & testing speed...", "កំពុងរក Server លឿនបំផុត និងវាស់ល្បឿនអ៊ីនធឺណិត..."));
+        TxtSpeedDown.Text = "0.0 Mbps";
         TxtSpeedUp.Text = "...";
         TxtSpeedPing.Text = "...";
+        TxtSpeedServerBadge.Text = L.T("Probing fastest server...", "កំពុងជ្រើសរើស Server...");
 
         try
         {
@@ -2633,19 +2793,40 @@ public partial class MainWindow : Window
                 TxtSpeedStatus.Text = msg;
                 TxtProgressStatus.Text = msg;
             });
-            SpeedTestResult res = await SpeedTestService.RunAsync(prog);
+
+            SpeedTestResult res = await SpeedTestService.RunAsync(
+                prog,
+                mode: mode,
+                onLiveSpeed: (phase, mbps) =>
+                {
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        if (phase == "down")
+                            TxtSpeedDown.Text = $"{mbps:F1} Mbps";
+                        else if (phase == "up")
+                            TxtSpeedUp.Text = $"{mbps:F1} Mbps";
+                    });
+                });
+
             if (res.Success)
             {
+                _lastSpeedServerName = res.ServerName;
+                TxtSpeedServerBadge.Text = $"{L.T("Server", "ម៉ាស៊ីនតេស្ត")}: {res.ServerName}";
                 TxtSpeedDown.Text = $"{res.DownloadMbps:F2} Mbps";
                 TxtSpeedUp.Text = $"{res.UploadMbps:F2} Mbps";
                 TxtSpeedPing.Text = $"{res.PingMs} ms / {res.JitterMs} ms";
                 TxtSpeedIp.Text = res.PublicIp;
-                TxtSpeedIsp.Text = $"{res.Isp} ({res.Location})";
-                TxtSpeedStatus.Text = L.T("Speed test completed.", "វាស់ល្បឿនអ៊ីនធឺណិតរួចរាល់!");
-                AppendConsole($"[SPEEDTEST] Down={res.DownloadMbps:F2} Mbps | Up={res.UploadMbps:F2} Mbps | Ping={res.PingMs} ms | IP={res.PublicIp} ({res.Isp})");
+                TxtSpeedIsp.Text = string.IsNullOrWhiteSpace(res.Location) || res.Location == "-"
+                    ? res.Isp
+                    : $"{res.Isp} ({res.Location})";
+                TxtSpeedStatus.Text = L.T(
+                    $"✔ Completed via {res.ServerName} ({res.StreamsUsed}-Stream TCP Trimmed Mean).",
+                    $"✔ វាស់ល្បឿនរួចរាល់តាមរយៈ {res.ServerName} ({res.StreamsUsed}-Stream TCP ស្តង់ដារ Speedtest/MPTC)!");
+                AppendConsole($"[SPEEDTEST] Server={res.ServerName} | Down={res.DownloadMbps:F2} Mbps | Up={res.UploadMbps:F2} Mbps | Ping={res.PingMs} ms (Jitter={res.JitterMs} ms) | IP={res.PublicIp} ({res.Isp})");
             }
             else
             {
+                UpdateSpeedServerDefaultBadge();
                 TxtSpeedDown.Text = "Offline";
                 TxtSpeedUp.Text = "--";
                 TxtSpeedPing.Text = "Failed";
@@ -2741,6 +2922,7 @@ public partial class MainWindow : Window
 
     private async void BtnShowRoutes_Click(object sender, RoutedEventArgs e)
     {
+        TxtNetAdminOutput.Text = L.T("Loading IPv4 Route Table...", "កំពុងទាញតារាងផ្លូវបណ្តាញ IPv4 Route Table...");
         var (_, output) = await CommandRunner.RunProcessAsync("route.exe", "print -4", 10000);
         TxtNetAdminOutput.Text = output;
     }
@@ -2770,14 +2952,22 @@ public partial class MainWindow : Window
         BdEmptyLan.Visibility = _lastLanDevices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         BdLanTableHeader.Visibility = _lastLanDevices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         string scanBtn = L.T("🔍 Ports", "🔍 ស្កេន Port");
-        LanDevicesListControl.ItemsSource = _lastLanDevices.Select(d => new
+        LanDevicesListControl.ItemsSource = _lastLanDevices.Select(d =>
         {
-            d.IpAddress,
-            d.Hostname,
-            d.MacAddress,
-            d.Vendor,
-            PortsText = $"{L.T("Ports", "Port បើក")}: {d.OpenPorts} ({d.LatencyMs}ms)",
-            ScanBtnLabel = scanBtn
+            string pingTag = d.IsLocalPc
+                ? "<1ms"
+                : d.LatencyMs > 0
+                    ? $"{d.LatencyMs}ms"
+                    : "ARP L2";
+            return new
+            {
+                d.IpAddress,
+                d.Hostname,
+                d.MacAddress,
+                d.Vendor,
+                PortsText = $"{L.T("Ports", "Port បើក")}: {d.OpenPorts} ({pingTag})",
+                ScanBtnLabel = scanBtn
+            };
         }).ToList();
     }
 
@@ -3066,7 +3256,8 @@ public partial class MainWindow : Window
         FilterInstalledApps();
     }
 
-    private void TxtSearchApps_TextChanged(object sender, TextChangedEventArgs e) => FilterInstalledApps();
+    private void TxtSearchApps_TextChanged(object sender, TextChangedEventArgs e) =>
+        ScheduleDebouncedSearch(FilterInstalledApps);
 
     private void FilterInstalledApps()
     {
@@ -3080,7 +3271,7 @@ public partial class MainWindow : Window
 
         string uninstLbl = L.T("🗑️ Uninstall", "🗑️ លុបចេញ");
         TxtAppsCount.Text = L.T($"({filtered.Count} apps)", $"({filtered.Count} កម្មវិធី)");
-        InstalledAppsListControl.ItemsSource = filtered.Take(250).Select(a => new
+        InstalledAppsListControl.ItemsSource = filtered.Select(a => new
         {
             SourceApp = a,
             a.Name,
@@ -3165,7 +3356,8 @@ public partial class MainWindow : Window
         FilterServices();
     }
 
-    private void TxtSearchServices_TextChanged(object sender, TextChangedEventArgs e) => FilterServices();
+    private void TxtSearchServices_TextChanged(object sender, TextChangedEventArgs e) =>
+        ScheduleDebouncedSearch(FilterServices);
 
     private void FilterServices()
     {
@@ -3189,7 +3381,7 @@ public partial class MainWindow : Window
         string startLbl = L.T("▶ Start", "▶ បើក");
         string stopLbl = L.T("⏹ Stop", "⏹ បិទ");
 
-        ServicesListControl.ItemsSource = filtered.Take(160).Select(s =>
+        ServicesListControl.ItemsSource = filtered.Select(s =>
         {
             bool isRunning = s.Status.Equals("Running", StringComparison.OrdinalIgnoreCase);
             bool isProtected = DesktopEngineerEngine.IsProtectedCoreService(s.Name);
@@ -3713,7 +3905,11 @@ public partial class MainWindow : Window
 
     private void BtnCopySummary_Click(object sender, RoutedEventArgs e)
     {
-        if (_lastSnapshot == null) return;
+        if (_lastSnapshot == null)
+        {
+            TxtBottomStatus.Text = L.T("Initial system scan finishing — try again in a moment.", "កំពុងបញ្ចប់ការស្កេនដំបូង — សូមចុចម្តងទៀតបន្តិចទៀតនេះ។");
+            return;
+        }
         string text = ReportExporter.BuildPlainTextTicketSummary(_lastSnapshot, _lastIssues);
         SetClipboardTextSafe(text);
         TxtBottomStatus.Text = L.T("Ticket summary copied to clipboard!", "បានចម្លង Ticket Summary ទុកក្នុង Clipboard!");
@@ -3745,7 +3941,11 @@ public partial class MainWindow : Window
 
     private void BtnExportHtml_Click(object sender, RoutedEventArgs e)
     {
-        if (_lastSnapshot == null) return;
+        if (_lastSnapshot == null)
+        {
+            TxtBottomStatus.Text = L.T("Initial system scan finishing — try again in a moment.", "កំពុងបញ្ចប់ការស្កេនដំបូង — សូមចុចម្តងទៀតបន្តិចទៀតនេះ។");
+            return;
+        }
         string path = ReportExporter.ExportHtmlReport(_lastSnapshot, _lastIssues);
         AppendConsole($"[REPORT] Exported HTML report: {path}");
         Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
@@ -4058,9 +4258,15 @@ public partial class MainWindow : Window
                 purpose = L.T("Opens https://t.me/KHIVISAL directly.", "បើកចូលទៅកាន់ Telegram @KHIVISAL ភ្លាមៗ។");
                 return true;
             case "BtnScanOutdatedApps":
+            case "BtnHubUpdater":
                 badge = L.T("Check App Updates", "ឆែកកម្មវិធីត្រូវ Update");
                 symptom = L.T("Apps on this PC (Chrome, Zoom, AnyDesk, WinRAR, VC++...) may be outdated, buggy, or vulnerable.", "កម្មវិធីលើម៉ាស៊ីនអាចនៅប្រើជំនាន់ចាស់ៗ ធ្វើឱ្យគាំង មិនស្គាល់មុខងារថ្មី ឬងាយរងមេរោគ។");
                 purpose = L.T("Scans all installed software against Microsoft Winget so you can Update 1-by-1 or Update All!", "ឆែករកកម្មវិធីទាំងអស់ដែលមិនទាន់ Update រួចបង្ហាញបញ្ជីឱ្យអ្នកចុច Update ម្តងមួយ ឬ Update ទាំងអស់!");
+                return true;
+            case "BtnSecSyncLive":
+                badge = L.T("Sync Live Cyber Radar", "ធ្វើបច្ចុប្បន្នភាពរ៉ាដាផ្ទាល់");
+                symptom = L.T("Just closed a suspicious app or deleted an extension and want immediate confirmation.", "ទើបបិទកម្មវិធី ឬលុប Extension ហើយចង់ផ្ទៀងផ្ទាត់តារាងរ៉ាដាសុវត្ថិភាពភ្លាមៗ។");
+                purpose = L.T("Synchronizes live Outbound TCP Radar, Browser Extensions, and Startup items in < 20ms.", "ធ្វើបច្ចុប្បន្នភាពតារាងភ្ជាប់ចេញក្រៅ, Browser Extensions និង Startup ភ្លាមៗ។");
                 return true;
             case "BtnUpdateAllApps":
                 badge = L.T("Update All Apps", "Update កម្មវិធីទាំងអស់");
@@ -4083,14 +4289,16 @@ public partial class MainWindow : Window
                 purpose = L.T("Runs all 5 read-only specialist engines and recommends exact 1-click safe fixes.", "ឱ្យម៉ាស៊ីនជំនាញទាំង ៥ ស្កេនរកបញ្ហា និងណែនាំដំណោះស្រាយចំគោលដៅភ្លាមៗ។");
                 return true;
             case "BtnRunCyberScan":
+            case "BtnHubCyber":
                 badge = L.T("Deep Cyber Anti-Hack Audit", "ស្កេនការពារ Anti-Hack");
                 symptom = L.T("Suspect hidden infostealer, C2 connection, risky extensions, Hosts hijack, or remote tool.", "សង្ស័យមានគេលួច Hack គណនី, មេរោគភ្ជាប់ទៅក្រៅ, Extension លួច Cookies ឬកម្មវិធីបញ្ជាពីចម្ងាយ។");
                 purpose = L.T("Audits 8 cyber vectors: Outbound TCP, Browser Extensions, Hosts, Defender PUA, Startup & Tasks.", "ស្កេនស៊ីជម្រៅ ៨ ផ្នែក ដើម្បីចាប់មេរោគ ការភ្ជាប់ចេញក្រៅ និងបិទចន្លោះប្រហោងសុវត្ថិភាព។");
                 return true;
             case "BtnRunSpeedTest":
-                badge = L.T("Internet Speed Test", "វាស់ល្បឿនអ៊ីនធឺណិត");
-                symptom = L.T("User complains internet/Zoom/cloud is slow or dropping packets.", "អតិថិជនត្អូញថាអ៊ីនធឺណិតយឺត ទាញឯកសារយូរ ឬប្រជុំដាច់ៗ។");
-                purpose = L.T("Measures real multi-stream Download/Upload Mbps, Ping, Jitter, Public IP & ISP.", "វាស់ល្បឿន Download/Upload ពិតប្រាកដ, Ping, Jitter និងពិនិត្យក្រុមហ៊ុន ISP។");
+            case "BtnHubSpeed":
+                badge = L.T("Ookla / MPTC Speed Test", "វាស់ល្បឿនស្តង់ដារ Speedtest / MPTC");
+                symptom = L.T("User complains internet/Zoom/cloud is slow or wants accurate ISP speed verification.", "អតិថិជនត្អូញថាអ៊ីនធឺណិតយឺត ឬចង់តេស្តល្បឿនពិតប្រាកដដូច Speedtest.net និង MPTC SpeedTest។");
+                purpose = L.T("Runs 8-stream parallel HTTP/1.1 TCP + Trimmed Mean against nearest local Cambodian / Ookla server.", "វាស់ល្បឿន Download/Upload ពិតប្រាកដ 8-Stream TCP ទៅកាន់ Server ក្នុងស្រុក (Speedtest / MPTC)។");
                 return true;
             case "BtnScanLan":
                 badge = L.T("LAN /24 Device Scanner", "ស្កេនឧបករណ៍ក្នុង LAN");
@@ -4255,6 +4463,46 @@ public partial class MainWindow : Window
             ChipBorder = color,
             StripeVisibility = Visibility.Collapsed
         };
+    }
+
+    private sealed class HogRowViewModel : INotifyPropertyChanged
+    {
+        public ProcessHogInfo? SourceHog { get; private set; }
+        public string NamePid { get; private set; } = "";
+        public string CpuText { get; private set; } = "";
+        public Brush CpuBrush { get; private set; } = Brushes.White;
+        public string MemText { get; private set; } = "";
+        public Brush MemBrush { get; private set; } = Brushes.White;
+        public string ExePath { get; private set; } = "-";
+        public string PathNote { get; private set; } = "";
+        public Brush RowBorder { get; private set; } = Brushes.Transparent;
+        public string LocateTip { get; private set; } = "";
+        public string EndTip { get; private set; } = "";
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public void Update(
+            ProcessHogInfo h,
+            Brush cpuBrush,
+            Brush memBrush,
+            Brush rowBorder,
+            string pathNote,
+            string locateTip,
+            string endTip)
+        {
+            SourceHog = h;
+            NamePid = $"{h.Name} ({h.Pid})";
+            CpuText = $"{h.CpuPercent:F1}%";
+            CpuBrush = cpuBrush;
+            MemText = $"{h.MemoryMb:N0} MB";
+            MemBrush = memBrush;
+            ExePath = h.ExePath;
+            PathNote = pathNote;
+            RowBorder = rowBorder;
+            LocateTip = locateTip;
+            EndTip = endTip;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        }
     }
 
     private sealed class StartupDisplayItem(StartupItemInfo source, bool isLightTheme)

@@ -9,10 +9,10 @@
     <AssemblyName>ITS_Setup</AssemblyName>
     <RootNamespace>ITS.Setup</RootNamespace>
     <ApplicationIcon>..\ITS\Assets\its.ico</ApplicationIcon>
-    <Product>ITS PRO v5.3 Setup Wizard</Product>
-    <Title>ITS PRO v5.3 Setup</Title>
-    <Description>Official Bilingual Setup Installer for ITS PRO v5.3 (2026-2027 Real-Time Live Telemetry, Smart Guided IT Support, App Updater, Cyber Anti-Hack &amp; CCTV Suite)</Description>
-    <Version>5.3.0</Version>
+    <Product>ITS PRO v5.4 Setup Wizard</Product>
+    <Title>ITS PRO v5.4 Setup</Title>
+    <Description>Official Bilingual Setup Installer for ITS PRO v5.4 (2026-2027 Ultra-Fast Native Win32 IT Engineering, Ookla/MPTC SpeedTest, Cyber Anti-Hack &amp; CCTV Suite)</Description>
+    <Version>5.4.0</Version>
     <Company>KHI VISAL - ITS PRO</Company>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>

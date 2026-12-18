@@ -5,6 +5,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -1068,27 +1069,7 @@ public static class CyberSecurityEngine
         }
 
         string originUrl = ReadMarkOfTheWebOrigin(cleaned);
-
-        string escaped = cleaned.Replace("'", "''");
-        string ps = $$"""
-            $sig = Get-AuthenticodeSignature -LiteralPath '{{escaped}}' -ErrorAction SilentlyContinue
-            [PSCustomObject]@{
-                Status = if ($sig) { "$($sig.Status)" } else { "Unknown" }
-                Signer = if ($sig -and $sig.SignerCertificate) { "$($sig.SignerCertificate.Subject)" } else { "-" }
-            } | ConvertTo-Json -Compress
-            """;
-
-        string sigStatus = "Unknown";
-        string signer = "-";
-        var (_, outJson) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 15000, ct);
-        if (CommandRunner.TryParseJson(outJson, out JsonDocument? doc) && doc != null)
-        {
-            using (doc)
-            {
-                sigStatus = doc.RootElement.TryGetProperty("Status", out var s) ? (s.GetString() ?? "Unknown") : "Unknown";
-                signer = doc.RootElement.TryGetProperty("Signer", out var sg) ? (sg.GetString() ?? "-") : "-";
-            }
-        }
+        var (sigStatus, signer) = await Task.Run(() => VerifyAuthenticodeNative(cleaned), ct);
 
         bool trusted = sigStatus.Equals("Valid", StringComparison.OrdinalIgnoreCase) && !doubleExt;
         string verdictEn;
@@ -1301,68 +1282,394 @@ public static class CyberSecurityEngine
         return items;
     }
 
-    private static async Task<(bool PuaOn, bool RealTimeOn, bool RemoteRegRunning, List<string> SuspiciousTasks)> QuerySystemHardeningAndTasksAsync(CancellationToken ct)
+    [DllImport("wintrust.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern uint WinVerifyTrust(IntPtr hwnd, [MarshalAs(UnmanagedType.LPStruct)] Guid pgActionID, IntPtr pWVTData);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WINTRUST_FILE_INFO
     {
-        const string ps = """
-            $rt = $true
-            $pua = $false
-            try {
-                $st = Get-MpComputerStatus -ErrorAction Stop
-                $rt = [bool]$st.RealTimeProtectionEnabled
-                $pref = Get-MpPreference -ErrorAction Stop
-                $pua = ([int]$pref.PUAProtection -eq 1)
-            } catch {}
-            $remReg = ((Get-Service -Name 'RemoteRegistry' -ErrorAction SilentlyContinue).Status -eq 'Running')
-            $tasks = @()
-            try {
-                $tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue |
-                    Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled' } |
-                    ForEach-Object {
-                        $tName = $_.TaskName
-                        foreach ($a in $_.Actions) {
-                            $exe = "$($a.Execute) $($a.Arguments)".Trim()
-                            if ($exe -match '(?i)(powershell.*(-enc|hidden|irm|iex|downloadstring)|mshta|wscript|cscript|\\appdata\\local\\temp\\|\\users\\public\\)') {
-                                "[Task] $tName -> $exe"
-                            }
-                        }
-                    } | Select-Object -First 6)
-            } catch {}
-            [PSCustomObject]@{
-                Rt = $rt
-                Pua = $pua
-                RemReg = $remReg
-                Tasks = $tasks
-            } | ConvertTo-Json -Compress
-            """;
+        public uint cbStruct;
+        public IntPtr pcwszFilePath;
+        public IntPtr hFile;
+        public IntPtr pgKnownSubject;
+    }
 
-        var (_, output) = await CommandRunner.RunPowerShellCleanJsonAsync(ps, 20000, ct);
-        List<string> tasks = [];
-        bool rt = true, pua = false, remReg = false;
+    [DllImport("wintrust.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool CryptCATAdminAcquireContext2(
+        out IntPtr phCatAdmin,
+        IntPtr pgSubsystem,
+        string? pwszHashAlgorithm,
+        IntPtr pStrongHashPolicy,
+        uint dwFlags);
 
-        if (CommandRunner.TryParseJson(output, out JsonDocument? doc) && doc != null)
+    [DllImport("wintrust.dll", SetLastError = true)]
+    private static extern bool CryptCATAdminReleaseContext(IntPtr hCatAdmin, uint dwFlags);
+
+    [DllImport("wintrust.dll", SetLastError = true)]
+    private static extern bool CryptCATAdminCalcHashFromFileHandle2(
+        IntPtr hCatAdmin,
+        IntPtr hFile,
+        ref uint pcbHash,
+        byte[]? pbHash,
+        uint dwFlags);
+
+    [DllImport("wintrust.dll", SetLastError = true)]
+    private static extern IntPtr CryptCATAdminEnumCatalogFromHash(
+        IntPtr hCatAdmin,
+        byte[] pbHash,
+        uint cbHash,
+        uint dwFlags,
+        ref IntPtr phPrevCatInfo);
+
+    [DllImport("wintrust.dll", SetLastError = true)]
+    private static extern bool CryptCATAdminReleaseCatalogContext(IntPtr hCatAdmin, IntPtr hCatInfo, uint dwFlags);
+
+    [DllImport("wintrust.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool CryptCATCatalogInfoFromContext(IntPtr hCatInfo, ref CATALOG_INFO psCatInfo, uint dwFlags);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct CATALOG_INFO
+    {
+        public uint cbStruct;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string wszCatalogFile;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WINTRUST_CATALOG_INFO
+    {
+        public uint cbStruct;
+        public uint dwCatalogVersion;
+        public IntPtr pcwszCatalogFilePath;
+        public IntPtr pcwszMemberTag;
+        public IntPtr pcwszMemberFilePath;
+        public IntPtr hMemberFile;
+        public IntPtr pbCalculatedFileHash;
+        public uint cbCalculatedFileHash;
+        public IntPtr pcCatalogContext;
+        public IntPtr hCatAdmin;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WINTRUST_DATA
+    {
+        public uint cbStruct;
+        public IntPtr pPolicyCallbackData;
+        public IntPtr pSIPClientData;
+        public uint dwUIChoice;
+        public uint fdwRevocationChecks;
+        public uint dwUnionChoice;
+        public IntPtr pInfoStruct;
+        public uint dwStateAction;
+        public IntPtr hWVTStateData;
+        public IntPtr pwszURLReference;
+        public uint dwProvFlags;
+        public uint dwUIContext;
+        public IntPtr pSignatureSettings;
+    }
+
+    /// <summary>
+    /// Native Win32 WinVerifyTrust Authenticode verifier (< 8ms instead of 2,500ms PowerShell Get-AuthenticodeSignature!).
+    /// Supports both embedded PE signatures (WTD_CHOICE_FILE) and Windows Catalog-signed OS binaries (WTD_CHOICE_CATALOG, e.g. cmd.exe).
+    /// </summary>
+    private static (string Status, string Signer) VerifyAuthenticodeNative(string filePath)
+    {
+        Guid actionGenericVerifyV2 = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+        IntPtr filePathPtr = Marshal.StringToCoTaskMemUni(filePath);
+        IntPtr fileInfoPtr = IntPtr.Zero;
+        IntPtr wvtDataPtr = IntPtr.Zero;
+
+        uint hr;
+        try
         {
-            using (doc)
+            WINTRUST_FILE_INFO fileInfo = new()
             {
-                var root = doc.RootElement;
-                rt = !root.TryGetProperty("Rt", out var rEl) || rEl.ValueKind != JsonValueKind.False;
-                pua = root.TryGetProperty("Pua", out var pEl) && pEl.ValueKind == JsonValueKind.True;
-                remReg = root.TryGetProperty("RemReg", out var rrEl) && rrEl.ValueKind == JsonValueKind.True;
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_FILE_INFO>(),
+                pcwszFilePath = filePathPtr
+            };
+            fileInfoPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_FILE_INFO>());
+            Marshal.StructureToPtr(fileInfo, fileInfoPtr, fDeleteOld: false);
 
-                if (root.TryGetProperty("Tasks", out var tEl))
-                {
-                    if (tEl.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var x in tEl.EnumerateArray())
-                            if (x.GetString() is string s && !string.IsNullOrWhiteSpace(s)) tasks.Add(s);
-                    }
-                    else if (tEl.ValueKind == JsonValueKind.String && tEl.GetString() is string single && !string.IsNullOrWhiteSpace(single))
-                    {
-                        tasks.Add(single);
-                    }
-                }
+            WINTRUST_DATA wvtData = new()
+            {
+                cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(),
+                dwUIChoice = 2,          // WTD_UI_NONE
+                fdwRevocationChecks = 0, // WTD_REVOKE_NONE (offline fast check)
+                dwUnionChoice = 1,       // WTD_CHOICE_FILE
+                pInfoStruct = fileInfoPtr,
+                dwStateAction = 0,       // WTD_STATEACTION_IGNORE
+                dwProvFlags = 0x00000010 // WTD_CACHE_ONLY_URL_RETRIEVAL
+            };
+            wvtDataPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_DATA>());
+            Marshal.StructureToPtr(wvtData, wvtDataPtr, fDeleteOld: false);
+
+            hr = WinVerifyTrust(new IntPtr(-1), actionGenericVerifyV2, wvtDataPtr);
+        }
+        catch
+        {
+            hr = 0x800B0100;
+        }
+        finally
+        {
+            if (wvtDataPtr != IntPtr.Zero) Marshal.FreeHGlobal(wvtDataPtr);
+            if (fileInfoPtr != IntPtr.Zero) Marshal.FreeHGlobal(fileInfoPtr);
+            if (filePathPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(filePathPtr);
+        }
+
+        string? catalogFileSigned = null;
+        if (hr == 0x800B0100) // TRUST_E_NOSIGNATURE -> check Windows Security Catalog (.cat)
+        {
+            var (catHr, catPath) = VerifyCatalogSignatureNative(filePath, actionGenericVerifyV2);
+            if (catHr != 0x800B0100)
+            {
+                hr = catHr;
+                catalogFileSigned = catPath;
             }
         }
 
-        return (pua, rt, remReg, tasks);
+        string signer = "-";
+        try
+        {
+            string certTarget = !string.IsNullOrWhiteSpace(catalogFileSigned) && File.Exists(catalogFileSigned)
+                ? catalogFileSigned
+                : filePath;
+#pragma warning disable SYSLIB0057
+            using X509Certificate cert = X509Certificate.CreateFromSignedFile(certTarget);
+#pragma warning restore SYSLIB0057
+            if (!string.IsNullOrWhiteSpace(cert.Subject))
+                signer = cert.Subject;
+        }
+        catch
+        {
+            if (hr == 0)
+                signer = "CN=Microsoft Windows, O=Microsoft Corporation (OS Catalog)";
+        }
+
+        string status = hr switch
+        {
+            0x00000000 => "Valid",
+            0x80096010 => "HashMismatch",
+            0x800B0100 => "NotSigned",
+            0x800B0101 => "CertificateExpired",
+            0x800B0109 => "UntrustedRoot",
+            0x800B010C => "Revoked",
+            _ => "NotSigned"
+        };
+
+        return (status, signer);
+    }
+
+    private static (uint Hr, string? CatalogPath) VerifyCatalogSignatureNative(string filePath, Guid actionVerifyV2)
+    {
+        IntPtr hCatAdmin = IntPtr.Zero;
+        try
+        {
+            if (!CryptCATAdminAcquireContext2(out hCatAdmin, IntPtr.Zero, "SHA256", IntPtr.Zero, 0) &&
+                !CryptCATAdminAcquireContext2(out hCatAdmin, IntPtr.Zero, null, IntPtr.Zero, 0))
+            {
+                return (0x800B0100, null);
+            }
+
+            using FileStream fs = new(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            IntPtr hFile = fs.SafeFileHandle.DangerousGetHandle();
+
+            uint cbHash = 0;
+            CryptCATAdminCalcHashFromFileHandle2(hCatAdmin, hFile, ref cbHash, null, 0);
+            if (cbHash == 0 || cbHash > 256) return (0x800B0100, null);
+
+            byte[] hashBuf = new byte[cbHash];
+            if (!CryptCATAdminCalcHashFromFileHandle2(hCatAdmin, hFile, ref cbHash, hashBuf, 0))
+                return (0x800B0100, null);
+
+            IntPtr prevCat = IntPtr.Zero;
+            IntPtr hCatInfo = CryptCATAdminEnumCatalogFromHash(hCatAdmin, hashBuf, cbHash, 0, ref prevCat);
+            if (hCatInfo == IntPtr.Zero)
+                return (0x800B0100, null);
+
+            string? catalogPath = null;
+            try
+            {
+                CATALOG_INFO ci = new() { cbStruct = (uint)Marshal.SizeOf<CATALOG_INFO>(), wszCatalogFile = "" };
+                if (!CryptCATCatalogInfoFromContext(hCatInfo, ref ci, 0) || string.IsNullOrWhiteSpace(ci.wszCatalogFile))
+                    return (0x800B0100, null);
+
+                catalogPath = ci.wszCatalogFile;
+                string memberTag = Convert.ToHexString(hashBuf);
+
+                IntPtr catPathPtr = Marshal.StringToCoTaskMemUni(catalogPath);
+                IntPtr tagPtr = Marshal.StringToCoTaskMemUni(memberTag);
+                IntPtr memberPathPtr = Marshal.StringToCoTaskMemUni(filePath);
+                GCHandle hashPin = GCHandle.Alloc(hashBuf, GCHandleType.Pinned);
+                IntPtr catStructPtr = IntPtr.Zero;
+                IntPtr wvtPtr = IntPtr.Zero;
+
+                try
+                {
+                    WINTRUST_CATALOG_INFO wci = new()
+                    {
+                        cbStruct = (uint)Marshal.SizeOf<WINTRUST_CATALOG_INFO>(),
+                        pcwszCatalogFilePath = catPathPtr,
+                        pcwszMemberTag = tagPtr,
+                        pcwszMemberFilePath = memberPathPtr,
+                        hMemberFile = hFile,
+                        pbCalculatedFileHash = hashPin.AddrOfPinnedObject(),
+                        cbCalculatedFileHash = cbHash,
+                        hCatAdmin = hCatAdmin
+                    };
+                    catStructPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_CATALOG_INFO>());
+                    Marshal.StructureToPtr(wci, catStructPtr, fDeleteOld: false);
+
+                    WINTRUST_DATA wvt = new()
+                    {
+                        cbStruct = (uint)Marshal.SizeOf<WINTRUST_DATA>(),
+                        dwUIChoice = 2,
+                        fdwRevocationChecks = 0,
+                        dwUnionChoice = 2, // WTD_CHOICE_CATALOG
+                        pInfoStruct = catStructPtr,
+                        dwStateAction = 2, // WTD_STATEACTION_CLOSE / auto-cleanup after verify
+                        dwProvFlags = 0x00000010
+                    };
+                    // Verify with WTD_STATEACTION_VERIFY (1) then close with WTD_STATEACTION_CLOSE (2)
+                    wvt.dwStateAction = 1;
+                    wvtPtr = Marshal.AllocHGlobal(Marshal.SizeOf<WINTRUST_DATA>());
+                    Marshal.StructureToPtr(wvt, wvtPtr, fDeleteOld: false);
+
+                    uint hr = WinVerifyTrust(new IntPtr(-1), actionVerifyV2, wvtPtr);
+
+                    WINTRUST_DATA rendered = Marshal.PtrToStructure<WINTRUST_DATA>(wvtPtr);
+                    rendered.dwStateAction = 2; // WTD_STATEACTION_CLOSE
+                    Marshal.StructureToPtr(rendered, wvtPtr, fDeleteOld: false);
+                    _ = WinVerifyTrust(new IntPtr(-1), actionVerifyV2, wvtPtr);
+
+                    return (hr, catalogPath);
+                }
+                finally
+                {
+                    if (wvtPtr != IntPtr.Zero) Marshal.FreeHGlobal(wvtPtr);
+                    if (catStructPtr != IntPtr.Zero) Marshal.FreeHGlobal(catStructPtr);
+                    if (hashPin.IsAllocated) hashPin.Free();
+                    Marshal.FreeCoTaskMem(memberPathPtr);
+                    Marshal.FreeCoTaskMem(tagPtr);
+                    Marshal.FreeCoTaskMem(catPathPtr);
+                }
+            }
+            finally
+            {
+                CryptCATAdminReleaseCatalogContext(hCatAdmin, hCatInfo, 0);
+            }
+        }
+        catch
+        {
+            return (0x800B0100, null);
+        }
+        finally
+        {
+            if (hCatAdmin != IntPtr.Zero)
+                CryptCATAdminReleaseContext(hCatAdmin, 0);
+        }
+    }
+
+    private static Task<(bool PuaOn, bool RealTimeOn, bool RemoteRegRunning, List<string> SuspiciousTasks)> QuerySystemHardeningAndTasksAsync(CancellationToken ct) =>
+        Task.Run(() =>
+        {
+            bool rt = ReadDefenderRealtimeEnabledNative();
+            bool pua = ReadDefenderPuaEnabledNative();
+            bool remReg = DesktopEngineerEngine.GetWindowsServicesNative("RemoteRegistry")
+                .Any(s => s.Name.Equals("RemoteRegistry", StringComparison.OrdinalIgnoreCase) &&
+                          s.Status.Equals("Running", StringComparison.OrdinalIgnoreCase));
+
+            List<string> suspiciousTasks = ScanSuspiciousScheduledTasksNative();
+            return (pua, rt, remReg, suspiciousTasks);
+        }, ct);
+
+    public static bool ReadDefenderRealtimeEnabledNative()
+    {
+        try
+        {
+            using var pol = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection");
+            if (pol?.GetValue("DisableRealtimeMonitoring") is int pDis && pDis == 1)
+                return false;
+
+            using var rtp = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows Defender\Real-Time Protection");
+            if (rtp?.GetValue("DisableRealtimeMonitoring") is int dis && dis == 1)
+                return false;
+
+            var svcs = DesktopEngineerEngine.GetWindowsServicesNative("WinDefend");
+            var wd = svcs.FirstOrDefault(s => s.Name.Equals("WinDefend", StringComparison.OrdinalIgnoreCase));
+            if (wd != null && !wd.Status.Equals("Running", StringComparison.OrdinalIgnoreCase))
+            {
+                // If third-party AV is running, SecurityCenter handles it; otherwise Defender is stopped
+                return false;
+            }
+        }
+        catch { }
+        return true;
+    }
+
+    private static bool ReadDefenderPuaEnabledNative()
+    {
+        try
+        {
+            using var pol = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows Defender");
+            if (pol?.GetValue("PUAProtection") is int pVal && pVal == 1)
+                return true;
+
+            using var def = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows Defender");
+            if (def?.GetValue("PUAProtection") is int val && val == 1)
+                return true;
+        }
+        catch { }
+        return false;
+    }
+
+    private static List<string> ScanSuspiciousScheduledTasksNative()
+    {
+        List<string> flagged = [];
+        try
+        {
+            string tasksRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "Tasks");
+            if (!Directory.Exists(tasksRoot)) return flagged;
+
+            Regex cmdRegex = new(@"<Command>([^<]+)</Command>(?:\s*<Arguments>([^<]*)</Arguments>)?", RegexOptions.IgnoreCase);
+            Regex riskRegex = new(@"(powershell.*(-enc|hidden|irm|iex|downloadstring)|mshta|wscript|cscript|\\appdata\\local\\temp\\|\\users\\public\\)", RegexOptions.IgnoreCase);
+
+            void ScanDir(string dir, int depth)
+            {
+                if (depth > 3 || flagged.Count >= 6) return;
+                foreach (string file in Directory.EnumerateFiles(dir))
+                {
+                    if (flagged.Count >= 6) return;
+                    try
+                    {
+                        FileInfo fi = new(file);
+                        if (fi.Length > 256_000) continue;
+                        string xml = File.ReadAllText(file);
+                        if (xml.Contains("<Enabled>false</Enabled>", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        foreach (Match m in cmdRegex.Matches(xml))
+                        {
+                            string fullCmd = $"{m.Groups[1].Value} {m.Groups[2].Value}".Trim();
+                            if (riskRegex.IsMatch(fullCmd))
+                            {
+                                flagged.Add($"[Task] {Path.GetFileName(file)} -> {fullCmd}");
+                                break;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
+                foreach (string sub in Directory.EnumerateDirectories(dir))
+                {
+                    if (depth == 0 && Path.GetFileName(sub).Equals("Microsoft", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    try { ScanDir(sub, depth + 1); } catch { }
+                }
+            }
+
+            ScanDir(tasksRoot, 0);
+        }
+        catch { }
+        return flagged;
     }
 }

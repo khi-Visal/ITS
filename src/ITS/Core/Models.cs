@@ -128,6 +128,8 @@ public sealed class LanDeviceInfo
     public string Vendor { get; init; } = "Unknown";
     public string OpenPorts { get; init; } = "-";
     public long LatencyMs { get; init; }
+    public bool IsLocalPc { get; init; }
+    public bool IsGateway { get; init; }
 }
 
 public sealed class CctvDeviceInfo
@@ -233,6 +235,8 @@ public sealed class SpeedTestResult
     public string PublicIp { get; init; } = "-";
     public string Isp { get; init; } = "-";
     public string Location { get; init; } = "-";
+    public string ServerName { get; init; } = "-";
+    public int StreamsUsed { get; init; }
     public string Error { get; init; } = "";
 }
 

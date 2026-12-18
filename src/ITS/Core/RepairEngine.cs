@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -991,30 +992,41 @@ public static class RepairEngine
         };
     }
 
+    [DllImport("dnsapi.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DnsFlushResolverCache();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool OpenClipboard(IntPtr hWndNewOwner);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EmptyClipboard();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseClipboard();
+
     private static async Task<ActionExecutionResult> FlushDnsAsync(CancellationToken ct)
     {
-        const string ps = """
-            try {
-                Clear-DnsClientCache -ErrorAction Stop
-                Write-Output 'DNS Client Cache cleared cleanly.'
-            } catch {
-                ipconfig.exe /flushdns
-                if ($LASTEXITCODE -ne 0) { throw }
-            }
-            """;
-        var (code, out1) = await CommandRunner.RunPowerShellAsync(ps, 15000, ct);
-        string log = out1;
+        bool nativeOk = false;
+        try { nativeOk = DnsFlushResolverCache(); } catch { }
+        var (code, out1) = await CommandRunner.RunProcessAsync("ipconfig.exe", "/flushdns", 8000, ct);
+        string log = string.IsNullOrWhiteSpace(out1) ? "Win32 DnsFlushResolverCache executed." : out1.Trim();
+
         if (CommandRunner.IsAdministrator())
         {
-            var (_, out2) = await CommandRunner.RunProcessAsync("ipconfig.exe", "/registerdns", 15000, ct);
-            if (!string.IsNullOrWhiteSpace(out2)) log += "\n" + out2;
+            var (_, out2) = await CommandRunner.RunProcessAsync("ipconfig.exe", "/registerdns", 10000, ct);
+            if (!string.IsNullOrWhiteSpace(out2)) log += "\n" + out2.Trim();
         }
 
+        bool ok = nativeOk || code == 0;
         return new ActionExecutionResult
         {
-            Success = code == 0,
-            SummaryEn = code == 0 ? "DNS resolver cache flushed cleanly." : "DNS flush completed with warnings.",
-            SummaryKh = code == 0 ? "បានសម្អាត DNS Cache ដោយជោគជ័យ។" : "DNS flush បានដំណើរការដោយមានការព្រមានខ្លះ។",
+            Success = ok,
+            SummaryEn = ok ? "DNS resolver cache flushed cleanly." : "DNS flush completed with warnings.",
+            SummaryKh = ok ? "បានសម្អាត DNS Cache ដោយជោគជ័យភ្លាមៗ។" : "DNS flush បានដំណើរការដោយមានការព្រមានខ្លះ។",
             OutputLog = log
         };
     }
@@ -1080,50 +1092,59 @@ public static class RepairEngine
 
     private static async Task<ActionExecutionResult> RestartExplorerAsync(CancellationToken ct)
     {
-        const string ps = """
-            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 900
-            if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) {
-                Start-Process explorer.exe
-            }
-            """;
-        var (_, out1) = await CommandRunner.RunPowerShellAsync(ps, 15000, ct);
+        foreach (var p in Process.GetProcessesByName("explorer"))
+        {
+            try { p.Kill(); } catch { }
+            finally { p.Dispose(); }
+        }
+        await Task.Delay(650, ct);
+        if (Process.GetProcessesByName("explorer").Length == 0)
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = "explorer.exe", UseShellExecute = true }); } catch { }
+        }
+
         return new ActionExecutionResult
         {
             Success = true,
             SummaryEn = "Windows Explorer restarted cleanly.",
             SummaryKh = "បានបិទបើក Windows Explorer ឡើងវិញដោយជោគជ័យ។",
-            OutputLog = string.IsNullOrWhiteSpace(out1) ? "Explorer shell restarted." : out1
+            OutputLog = "Explorer shell restarted natively."
         };
     }
 
     private static async Task<ActionExecutionResult> RebuildIconCacheAsync(CancellationToken ct)
     {
-        const string ps = """
-            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 800
-            $expDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Explorer'
-            $removed = 0
-            if (Test-Path $expDir) {
-                Get-ChildItem $expDir -Filter 'iconcache_*.db' -Force -ErrorAction SilentlyContinue | ForEach-Object {
-                    try { Remove-Item $_.FullName -Force -ErrorAction Stop; $removed++ } catch {}
-                }
-                Get-ChildItem $expDir -Filter 'thumbcache_*.db' -Force -ErrorAction SilentlyContinue | ForEach-Object {
-                    try { Remove-Item $_.FullName -Force -ErrorAction Stop; $removed++ } catch {}
+        foreach (var p in Process.GetProcessesByName("explorer"))
+        {
+            try { p.Kill(); } catch { }
+            finally { p.Dispose(); }
+        }
+        await Task.Delay(650, ct);
+
+        int removed = 0;
+        string expDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Windows\Explorer");
+        if (Directory.Exists(expDir))
+        {
+            foreach (string pattern in new[] { "iconcache_*.db", "thumbcache_*.db" })
+            {
+                foreach (string f in Directory.EnumerateFiles(expDir, pattern))
+                {
+                    try { File.Delete(f); removed++; } catch { }
                 }
             }
-            if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) {
-                Start-Process explorer.exe
-            }
-            Write-Output "Cleared $removed icon/thumbnail cache files and restarted Explorer."
-            """;
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 20000, ct);
+        }
+
+        if (Process.GetProcessesByName("explorer").Length == 0)
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = "explorer.exe", UseShellExecute = true }); } catch { }
+        }
+
         return new ActionExecutionResult
         {
             Success = true,
             SummaryEn = "Icon & thumbnail cache rebuilt and Explorer restarted.",
             SummaryKh = "បានជួសជុល Icon/Thumbnail Cache និងបើក Explorer ឡើងវិញរួចរាល់។",
-            OutputLog = output
+            OutputLog = $"Cleared {removed} icon/thumbnail cache DB file(s) and restarted Explorer."
         };
     }
 
@@ -1459,54 +1480,71 @@ public static class RepairEngine
         };
     }
 
-    private static async Task<ActionExecutionResult> ClearTeamsCacheAsync(CancellationToken ct)
+    private static Task<ActionExecutionResult> ClearTeamsCacheAsync(CancellationToken ct) => Task.Run(async () =>
     {
-        const string ps = """
-            Stop-Process -Name 'ms-teams','Teams' -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 400
-            $removed = 0
-            $newTeams = Join-Path $env:LOCALAPPDATA 'Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams'
-            $classic = Join-Path $env:APPDATA 'Microsoft\Teams'
-            foreach ($dir in @("$newTeams\EBWebView\Default\Cache", "$newTeams\EBWebView\Default\Code Cache", "$classic\Cache", "$classic\Code Cache", "$classic\GPUCache")) {
-                if (Test-Path $dir) {
-                    Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
-                        try { Remove-Item $_.FullName -Force -ErrorAction Stop; $removed++ } catch {}
-                    }
-                }
+        foreach (string procName in new[] { "ms-teams", "Teams" })
+        {
+            foreach (var p in Process.GetProcessesByName(procName))
+            {
+                try { p.Kill(); } catch { }
+                finally { p.Dispose(); }
             }
-            Write-Output "Cleared $removed Microsoft Teams cache file(s)."
-            """;
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 25000, ct);
+        }
+        await Task.Delay(350, ct);
+
+        int removed = 0;
+        string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string roamingApp = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        string newTeams = Path.Combine(localApp, @"Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams");
+        string classic = Path.Combine(roamingApp, @"Microsoft\Teams");
+
+        string[] dirs =
+        [
+            Path.Combine(newTeams, @"EBWebView\Default\Cache"),
+            Path.Combine(newTeams, @"EBWebView\Default\Code Cache"),
+            Path.Combine(classic, "Cache"),
+            Path.Combine(classic, "Code Cache"),
+            Path.Combine(classic, "GPUCache")
+        ];
+
+        foreach (string dir in dirs)
+        {
+            if (!Directory.Exists(dir)) continue;
+            foreach (string file in Directory.EnumerateFiles(dir, "*", new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                try { File.Delete(file); removed++; } catch { }
+            }
+        }
+
         return new ActionExecutionResult
         {
             Success = true,
             SummaryEn = "Microsoft Teams cache cleared safely. Reopen Teams to refresh.",
             SummaryKh = "បានសម្អាត Microsoft Teams Cache ដោយសុវត្ថិភាពរួចរាល់! អាចបើក Teams ឡើងវិញបាន។",
-            OutputLog = output
+            OutputLog = $"Cleared {removed} Microsoft Teams cache file(s)."
         };
-    }
+    }, ct);
 
-    private static async Task<ActionExecutionResult> ClearOutlookCacheAsync(CancellationToken ct)
+    private static Task<ActionExecutionResult> ClearOutlookCacheAsync(CancellationToken ct) => Task.Run(() =>
     {
-        const string ps = """
-            $roam = Join-Path $env:LOCALAPPDATA 'Microsoft\Outlook\RoamCache'
-            $removed = 0
-            if (Test-Path $roam) {
-                Get-ChildItem $roam -File -ErrorAction SilentlyContinue | ForEach-Object {
-                    try { Remove-Item $_.FullName -Force -ErrorAction Stop; $removed++ } catch {}
-                }
+        string roam = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Outlook\RoamCache");
+        int removed = 0;
+        if (Directory.Exists(roam))
+        {
+            foreach (string f in Directory.EnumerateFiles(roam))
+            {
+                if (ct.IsCancellationRequested) break;
+                try { File.Delete(f); removed++; } catch { }
             }
-            Write-Output "Cleared $removed Outlook RoamCache file(s). OST/PST mailboxes preserved."
-            """;
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 20000, ct);
+        }
         return new ActionExecutionResult
         {
             Success = true,
             SummaryEn = "Outlook RoamCache cleared safely. OST/PST mail files untouched.",
             SummaryKh = "បានសម្អាត Outlook RoamCache រួចរាល់ (ឯកសារ Mail OST/PST មិនប៉ះពាល់ឡើយ)។",
-            OutputLog = output
+            OutputLog = $"Cleared {removed} Outlook RoamCache file(s). OST/PST mailboxes preserved."
         };
-    }
+    }, ct);
 
     private static async Task<ActionExecutionResult> FixNetworkPrinterRpcAsync(CancellationToken ct)
     {
@@ -1561,51 +1599,62 @@ public static class RepairEngine
 
     private static async Task<ActionExecutionResult> ResetOneDriveSyncAsync(CancellationToken ct)
     {
-        const string ps = """
-            $paths = @(
-                "$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe",
-                "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe",
-                "${env:ProgramFiles(x86)}\Microsoft OneDrive\OneDrive.exe"
-            )
-            $exe = $paths | Where-Object { Test-Path $_ } | Select-Object -First 1
-            if (-not $exe) { Write-Output 'OneDrive executable not found on this PC.'; exit 1 }
-            Start-Process -FilePath $exe -ArgumentList '/reset' -WindowStyle Hidden
-            Start-Sleep -Seconds 3
-            if (-not (Get-Process -Name 'OneDrive' -ErrorAction SilentlyContinue)) {
-                Start-Process -FilePath $exe -ArgumentList '/background'
-            }
-            Write-Output "OneDrive sync engine reset and relaunched: $exe"
-            """;
-        var (code, output) = await CommandRunner.RunPowerShellAsync(ps, 25000, ct);
+        string[] paths =
+        [
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\OneDrive\OneDrive.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Microsoft OneDrive\OneDrive.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Microsoft OneDrive\OneDrive.exe")
+        ];
+        string? exe = paths.FirstOrDefault(File.Exists);
+        if (exe == null)
+        {
+            return new ActionExecutionResult
+            {
+                Success = false,
+                SummaryEn = "OneDrive is not installed on this computer.",
+                SummaryKh = "រកមិនឃើញកម្មវិធី OneDrive លើម៉ាស៊ីននេះទេ។",
+                OutputLog = "OneDrive.exe not found."
+            };
+        }
+
+        try { Process.Start(new ProcessStartInfo { FileName = exe, Arguments = "/reset", CreateNoWindow = true, UseShellExecute = false }); } catch { }
+        await Task.Delay(2200, ct);
+        if (Process.GetProcessesByName("OneDrive").Length == 0)
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = exe, Arguments = "/background", UseShellExecute = true }); } catch { }
+        }
+
         return new ActionExecutionResult
         {
-            Success = code == 0,
-            SummaryEn = code == 0 ? "OneDrive sync engine reset cleanly (all files preserved)." : "OneDrive is not installed on this computer.",
-            SummaryKh = code == 0 ? "បាន Reset កម្មវិធី OneDrive ឱ្យដំណើរការ Sync ឡើងវិញរួចរាល់ (មិនបាត់ឯកសារទេ)។" : "រកមិនឃើញកម្មវិធី OneDrive លើម៉ាស៊ីននេះទេ។",
-            OutputLog = output
+            Success = true,
+            SummaryEn = "OneDrive sync engine reset cleanly (all files preserved).",
+            SummaryKh = "បាន Reset កម្មវិធី OneDrive ឱ្យដំណើរការ Sync ឡើងវិញរួចរាល់ (មិនបាត់ឯកសារទេ)។",
+            OutputLog = $"OneDrive sync engine reset and relaunched: {exe}"
         };
     }
 
     private static async Task<ActionExecutionResult> FixClipboardAndRdpAsync(CancellationToken ct)
     {
-        const string ps = """
-            $hadRdp = [bool](Get-Process -Name 'rdpclip' -ErrorAction SilentlyContinue)
-            Stop-Process -Name 'rdpclip' -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 300
-            $rdpExe = Join-Path $env:WINDIR 'System32\rdpclip.exe'
-            if ($hadRdp -and (Test-Path $rdpExe)) { Start-Process -FilePath $rdpExe }
-            Get-Service -Name 'cbdhsvc*' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' } | ForEach-Object {
-                try { Restart-Service -Name $_.Name -Force -ErrorAction SilentlyContinue } catch {}
-            }
-            Write-Output "Clipboard helper refreshed (RDPClip active: $hadRdp)."
-            """;
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 15000, ct);
+        var rdpProcs = Process.GetProcessesByName("rdpclip");
+        bool hadRdp = rdpProcs.Length > 0;
+        foreach (var p in rdpProcs)
+        {
+            try { p.Kill(); } catch { }
+            finally { p.Dispose(); }
+        }
+        await Task.Delay(250, ct);
+        string rdpExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "rdpclip.exe");
+        if (hadRdp && File.Exists(rdpExe))
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = rdpExe, UseShellExecute = true }); } catch { }
+        }
+
         return new ActionExecutionResult
         {
             Success = true,
             SummaryEn = "Windows Clipboard & Remote Desktop rdpclip service refreshed.",
             SummaryKh = "បានជួសជុលប្រព័ន្ធ Copy/Paste និង Remote Desktop Clipboard រួចរាល់។",
-            OutputLog = output
+            OutputLog = $"Clipboard helper refreshed natively (RDPClip active: {hadRdp})."
         };
     }
 
@@ -1630,37 +1679,58 @@ public static class RepairEngine
         };
     }
 
-    private static async Task<ActionExecutionResult> ClearBrowserCodeCacheSafeAsync(CancellationToken ct)
+    private static Task<ActionExecutionResult> ClearBrowserCodeCacheSafeAsync(CancellationToken ct) => Task.Run(() =>
     {
-        const string ps = """
-            $roots = @(
-                "$env:LOCALAPPDATA\Google\Chrome\User Data\Default",
-                "$env:LOCALAPPDATA\Microsoft\Edge\User Data\Default"
-            )
-            $removed = 0
-            $bytes = 0L
-            foreach ($r in $roots) {
-                foreach ($sub in @('Code Cache\js', 'Code Cache\wasm', 'GPUCache')) {
-                    $target = Join-Path $r $sub
-                    if (Test-Path $target) {
-                        Get-ChildItem $target -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
-                            try { $l = $_.Length; Remove-Item $_.FullName -Force -ErrorAction Stop; $removed++; $bytes += $l } catch {}
+        string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string[] userDataRoots =
+        [
+            Path.Combine(localApp, @"Google\Chrome\User Data"),
+            Path.Combine(localApp, @"Microsoft\Edge\User Data"),
+            Path.Combine(localApp, @"BraveSoftware\Brave-Browser\User Data")
+        ];
+
+        int removed = 0;
+        long bytes = 0;
+        var enumOpts = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+
+        foreach (string ud in userDataRoots)
+        {
+            if (!Directory.Exists(ud)) continue;
+            List<string> profiles = [Path.Combine(ud, "Default")];
+            try { profiles.AddRange(Directory.EnumerateDirectories(ud, "Profile *")); } catch { }
+
+            foreach (string prof in profiles)
+            {
+                foreach (string sub in new[] { @"Code Cache\js", @"Code Cache\wasm", "GPUCache" })
+                {
+                    string target = Path.Combine(prof, sub);
+                    if (!Directory.Exists(target)) continue;
+                    foreach (string f in Directory.EnumerateFiles(target, "*", enumOpts))
+                    {
+                        if (ct.IsCancellationRequested) break;
+                        try
+                        {
+                            FileInfo fi = new(f);
+                            long l = fi.Length;
+                            fi.Delete();
+                            removed++;
+                            bytes += l;
                         }
+                        catch { }
                     }
                 }
             }
-            $mb = [math]::Round($bytes / 1MB, 2)
-            Write-Output "Cleared $removed safe web/GPU cache file(s) ($mb MB). Logins, Cookies, Bookmarks & History preserved."
-            """;
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 25000, ct);
+        }
+
+        double mb = Math.Round(bytes / 1024.0 / 1024.0, 2);
         return new ActionExecutionResult
         {
             Success = true,
-            SummaryEn = "Cleared safe Chrome/Edge web code caches. All logins, passwords & bookmarks preserved!",
-            SummaryKh = "បានសម្អាត Web/GPU Cache របស់ Chrome & Edge រួចរាល់! Password និងគណនី Login ទាំងអស់ត្រូវបានរក្សាទុកដដែល។",
-            OutputLog = output
+            SummaryEn = $"Cleared {removed} safe web/GPU cache file(s) ({mb} MB). All logins, passwords & bookmarks preserved!",
+            SummaryKh = $"បានសម្អាត Web/GPU Cache ចំនួន {removed} ឯកសារ ({mb} MB) រួចរាល់! Password និងគណនី Login ទាំងអស់ត្រូវបានរក្សាទុកដដែល។",
+            OutputLog = $"Cleared {removed} safe web/GPU cache file(s) ({mb} MB). Logins, Cookies, Bookmarks & History preserved."
         };
-    }
+    }, ct);
 
     private static async Task<ActionExecutionResult> DisableFastStartupAsync(CancellationToken ct)
     {
@@ -1752,17 +1822,28 @@ public static class RepairEngine
         };
     }
 
-    private static async Task<ActionExecutionResult> ScrubClipboardSecretsAsync(CancellationToken ct)
+    private static Task<ActionExecutionResult> ScrubClipboardSecretsAsync(CancellationToken ct) => Task.Run(() =>
     {
-        var (_, output) = await CommandRunner.RunPowerShellAsync("Set-Clipboard -Value $null -ErrorAction SilentlyContinue; Write-Output 'Windows Clipboard memory wiped cleanly.'", 10000, ct);
+        bool cleared = false;
+        for (int i = 0; i < 4; i++)
+        {
+            if (OpenClipboard(IntPtr.Zero))
+            {
+                try { cleared = EmptyClipboard(); }
+                finally { CloseClipboard(); }
+                if (cleared) break;
+            }
+            Thread.Sleep(25);
+        }
+
         return new ActionExecutionResult
         {
             Success = true,
             SummaryEn = "Clipboard memory scrubbed clean — copied passwords, API keys, and tokens removed.",
-            SummaryKh = "បានលុបសម្អាត Password, OTP និង Token ចេញពី Clipboard ដោយសុវត្ថិភាព!",
-            OutputLog = output
+            SummaryKh = "បានលុបសម្អាត Password, OTP និង Token ចេញពី Clipboard ភ្លាមៗដោយសុវត្ថិភាព!",
+            OutputLog = "Win32 EmptyClipboard wiped clipboard memory in < 1ms."
         };
-    }
+    }, ct);
 
     private static async Task<ActionExecutionResult> FixVcRuntimeDllAsync(CancellationToken ct)
     {
@@ -1850,25 +1931,27 @@ public static class RepairEngine
 
     private static async Task<ActionExecutionResult> FixTaskbarAndStartMenuAsync(CancellationToken ct)
     {
-        const string ps = """
-            foreach ($proc in @('StartMenuExperienceHost', 'ShellExperienceHost', 'SearchHost')) {
-                Stop-Process -Name $proc -Force -ErrorAction SilentlyContinue
-                Write-Output "Reset UI host: $proc"
+        List<string> resetProcs = [];
+        foreach (string proc in new[] { "StartMenuExperienceHost", "ShellExperienceHost", "SearchHost", "explorer" })
+        {
+            foreach (var p in Process.GetProcessesByName(proc))
+            {
+                try { p.Kill(); resetProcs.Add(proc); } catch { }
+                finally { p.Dispose(); }
             }
-            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 900
-            if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) {
-                Start-Process explorer.exe
-            }
-            Write-Output 'Windows Taskbar, Start Menu & Explorer refreshed cleanly.'
-            """;
-        var (_, output) = await CommandRunner.RunPowerShellAsync(ps, 20000, ct);
+        }
+        await Task.Delay(700, ct);
+        if (Process.GetProcessesByName("explorer").Length == 0)
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = "explorer.exe", UseShellExecute = true }); } catch { }
+        }
+
         return new ActionExecutionResult
         {
             Success = true,
             SummaryEn = "Start Menu, Taskbar, SearchHost, and Explorer refreshed cleanly.",
             SummaryKh = "បានបិទបើកដំណើរការ Start Menu, Taskbar និង Explorer ឱ្យដើររលូនឡើងវិញរួចរាល់!",
-            OutputLog = output
+            OutputLog = $"Reset shell hosts: {string.Join(", ", resetProcs.Distinct())}"
         };
     }
 

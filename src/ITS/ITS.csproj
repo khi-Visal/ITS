@@ -9,10 +9,10 @@
     <AssemblyName>ITS</AssemblyName>
     <RootNamespace>ITS</RootNamespace>
     <ApplicationIcon>Assets\its.ico</ApplicationIcon>
-    <Product>ITS PRO v5.3 - 2026-2027 Real-Time Live Telemetry, Smart Guided IT Engineering &amp; Cyber Anti-Hack Suite</Product>
+    <Product>ITS PRO v5.4 - 2026-2027 Ultra-Fast Native Win32 IT Engineering, Ookla/MPTC SpeedTest &amp; Cyber Anti-Hack Suite</Product>
     <Title>ITS PRO</Title>
-    <Description>Fast, safe, real-time live telemetry 2026-2027 IT Support, App Update Center, Bulk Extension Cleaner, Cyber Anti-Hack Shield, Network Admin, and Pro CCTV suite.</Description>
-    <Version>5.3.0</Version>
+    <Description>Ultra-fast native Win32 2026-2027 IT Support, Ookla/MPTC 8-Stream SpeedTest, 40k IEEE MAC OUI LAN/CCTV Scanner, App Updater, Cyber Anti-Hack Shield, and Zero-Data-Loss suite.</Description>
+    <Version>5.4.0</Version>
     <Company>ITS Toolkit</Company>
   </PropertyGroup>
 
@@ -22,6 +22,7 @@
     <Resource Include="Assets\its_512.png" />
     <Resource Include="Assets\Fonts\NotoSansKhmer-Regular.ttf" />
     <Resource Include="Assets\Fonts\NotoSansKhmer-Bold.ttf" />
+    <EmbeddedResource Include="Assets\oui.gz" LogicalName="oui.gz" />
   </ItemGroup>
 
 </Project>
